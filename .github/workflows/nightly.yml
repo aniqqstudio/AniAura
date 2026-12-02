@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -48,9 +48,35 @@ jobs:
           ZANGETSU_NIGHTLY: "1"
         run: flutter build apk --debug
 
-      - name: Upload APK
+      - name: Rename APK for clear download name
+        run: |
+          cp build/app/outputs/flutter-apk/app-debug.apk AniAura-nightly.apk
+          ls -lh AniAura-nightly.apk
+
+      - name: Upload APK (Actions artifact — always a zip on download)
         uses: actions/upload-artifact@v4
         with:
           name: AniAura-nightly
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: AniAura-nightly.apk
           retention-days: 14
+
+      # GitHub Release assets download as the raw file (no zip wrapper).
+      # Soft-fails if token lacks permission so the build still succeeds.
+      - name: Publish APK to continuous nightly pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: nightly
+          name: AniAura Nightly (debug)
+          body: |
+            Auto-built debug APK from `main`.
+
+            **Install:** download `AniAura-nightly.apk` below and open it.
+            (Do not use the Actions artifact zip if your phone fails to extract it.)
+
+            Package id uses the `.nightly` suffix so it installs next to a release build.
+          files: AniAura-nightly.apk
+          prerelease: true
+          make_latest: false
+          generate_release_notes: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
