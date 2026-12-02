@@ -18,10 +18,6 @@ REPLACEMENTS = [
     ("l10n.AniAura", "l10n.aniAura"),
     ("'zangetsu/", "'AniAura/"),
     ('"zangetsu/', '"AniAura/'),
-    ("_localCh", "_ch"),
-    ("_nativeCh", "_ch"),
-    ("_latestUrls", "[_latestUrl]"),
-    ("_releasesUrls", "[_releasesUrl]"),
 ]
 
 CONFLICT_RE = re.compile(
@@ -42,21 +38,35 @@ for path in ROOT.rglob("*"):
     except UnicodeDecodeError:
         continue
     updated = text
-    updated, n_conflicts = CONFLICT_RE.subn(r"\1", updated)
+
+    def conflict_repl(m):
+        head, up = m.group(1), m.group(2)
+        chosen = head if head.strip() else up
+        if path.name == "phone_playback_launch.dart":
+            if "closeDockedPlayback" in up and "closeDockedPlayback" not in head:
+                chosen = up
+            elif "_onMinimizing" in up and "_onMinimizing" not in head:
+                chosen = up
+        return chosen.replace("zangetsu/", "AniAura/")
+
+    updated, n_conflicts = CONFLICT_RE.subn(conflict_repl, updated)
     for old, new in REPLACEMENTS:
         updated = updated.replace(old, new)
-    if path.name == "phone_playback_launch.dart" and "closeDockedPlayback" in updated:
-        if "static Future<void> closeDockedPlayback" not in updated:
-            updated = updated.replace(
-                "class PhoneNativePlayer {",
-                "class PhoneNativePlayer {\n  static Future<void> closeDockedPlayback() async {\n    try { await _ch.invokeMethod('closeDocked'); } catch (_) {}\n  }\n  static void Function(bool reveal)? _onMinimizing;\n",
-            )
+
     if path.name == "player_screen.dart" and "_iosPipChannel" in updated:
         if "static const MethodChannel _iosPipChannel" not in updated and "static const _iosPipChannel" not in updated:
             updated = updated.replace(
                 "static const MethodChannel _pipChannel = MethodChannel('AniAura/pip');",
                 "static const MethodChannel _pipChannel = MethodChannel('AniAura/pip');\n  static const MethodChannel _iosPipChannel = MethodChannel('AniAura/ios_pip');",
             )
+
+    if path.name == "phone_playback_launch.dart" and "closeDockedPlayback" in updated:
+        if "static Future<void> closeDockedPlayback" not in updated:
+            updated = updated.replace(
+                "class PhoneNativePlayer {",
+                "class PhoneNativePlayer {\n  static Future<void> closeDockedPlayback() async {\n    try { await _ch.invokeMethod('closeDocked'); } catch (_) {}\n  }\n  static void Function(bool reveal)? _onMinimizing;\n",
+            )
+
     if updated != text:
         path.write_text(updated, encoding="utf-8")
         changed.append(str(path.relative_to(ROOT)) + (f" (resolved {n_conflicts} conflicts)" if n_conflicts else ""))
