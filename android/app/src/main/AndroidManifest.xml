@@ -146,7 +146,6 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
-<<<<<<< HEAD
                 <data android:scheme="AniAura" android:host="anilist-auth"/>
                 <data android:scheme="AniAura" android:host="mal-auth"/>
                 <data android:scheme="AniAura" android:host="simkl-auth"/>
@@ -156,18 +155,7 @@
                 <data android:scheme="AniAura" android:host="room"/>
                 <!-- TV pairing QR: AniAura://pair?code=… (see OpenLinkService). -->
                 <data android:scheme="AniAura" android:host="pair"/>
-=======
-                <data android:scheme="zangetsu" android:host="anilist-auth"/>
-                <data android:scheme="zangetsu" android:host="mal-auth"/>
-                <data android:scheme="zangetsu" android:host="simkl-auth"/>
-                <data android:scheme="zangetsu" android:host="mangabaka-auth"/>
-                <!-- Shared-title deep link: zangetsu://open?d=…&t=… (see OpenLinkService). -->
-                <data android:scheme="zangetsu" android:host="open"/>
-                <data android:scheme="zangetsu" android:host="room"/>
-                <!-- TV pairing QR: zangetsu://pair?code=… (see OpenLinkService). -->
-                <data android:scheme="zangetsu" android:host="pair"/>
-                <data android:scheme="zangetsu-remote" android:host="remote"/>
->>>>>>> upstream/main
+                <data android:scheme="AniAura-remote" android:host="remote"/>
             </intent-filter>
             <!-- Keep the hostless Discord callback separate from tracker hosts. -->
             <intent-filter>
@@ -302,118 +290,3 @@
             android:taskAffinity=""
             android:theme="@style/Theme.MihonSettings"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" />
-        <!-- Visible WebView to solve a source's Cloudflare (interactive Turnstile)
-             challenge; cf_clearance lands in the shared CookieManager the Mihon
-             OkHttp client reads. -->
-        <activity
-            android:name=".mihon.SourceWebViewActivity"
-            android:exported="false"
-            android:taskAffinity=""
-            android:theme="@style/Theme.MihonSettings"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" />
-        <!-- Fully-native TV video player (TvPlayerActivity). Landscape, no title
-             bar; renders ExoPlayer's SurfaceView straight to the window so TVs
-             that black-screen the Flutter platform-view player show video. -->
-        <activity
-            android:name=".TvPlayerActivity"
-            android:exported="false"
-            android:screenOrientation="landscape"
-            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" />
-        <!-- Native phone video player (PhonePlayerActivity). The phone's
-            orientation preference controls its initial layout and rotation.
-            This is scoped to this Activity; TV keeps its fixed orientation. -->
-        <activity
-            android:name=".PhonePlayerActivity"
-            android:exported="false"
-            android:screenOrientation="unspecified"
-            android:theme="@style/Theme.PhonePlayer"
-            android:supportsPictureInPicture="true"
-            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" />
-        <!-- Google Cast Framework configuration. -->
-        <meta-data
-            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="com.spyou.watch_app.cast.CastOptionsProvider" />
-        <!-- Don't delete the meta-data below.
-             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
-        <meta-data
-            android:name="flutterEmbedding"
-            android:value="2" />
-        <!-- No Impeller flag on purpose. Built on Flutter 3.41.x, whose default
-             renderer this device handles (1.8.0 shipped with no flag and worked).
-             Forcing EnableImpeller=false here black-screened it, so we match
-             1.8.0 exactly and leave the default. mpv gpu-next video is separate. -->
-
-        <!-- Lets an external player read a DOWNLOADED episode. A download
-             arrives as a bare filesystem path, which is a URI with no scheme
-             at all: lenient players guess it is a file, a strict one resolves
-             nothing and the launch fails. Android 7+ refuses a file:// handed
-             to another app, so content:// is the only form left. Used ONLY as
-             a fallback after a direct launch finds no activity, so every
-             launch that works today is untouched. -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.videoprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/video_paths" />
-        </provider>
-    </application>
-    <!-- Required to query activities that can process text, see:
-         https://developer.android.com/training/package-visibility and
-         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
-
-         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
-    <queries>
-        <intent>
-            <action android:name="android.intent.action.TTS_SERVICE"/>
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.PROCESS_TEXT"/>
-            <data android:mimeType="text/plain"/>
-        </intent>
-        <!-- Any installed app that can open a video, so the external-player
-             picker isn't limited to the handful we know by name below. Without
-             this, Android 11+ hides them and the picker silently under-reports.
-             Both mimes: plain files resolve as video/*, HLS as x-mpegURL. -->
-        <intent>
-            <action android:name="android.intent.action.VIEW"/>
-            <data android:mimeType="video/*"/>
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.VIEW"/>
-            <data android:mimeType="application/x-mpegURL"/>
-        </intent>
-        <!-- External video players we send tailored extras to (headers, subs,
-             resume position). Listed by name as well as by the intents above:
-             the mime queries alone don't reach a player whose filter doesn't
-             advertise these exact types, and these are the ones that must
-             always resolve. -->
-        <package android:name="com.mxtech.videoplayer.ad"/>
-        <package android:name="com.mxtech.videoplayer.pro"/>
-        <package android:name="org.videolan.vlc"/>
-        <package android:name="is.xyz.mpv"/>
-        <package android:name="com.brouken.player"/>
-        <package android:name="dev.anilbeesetti.nextplayer"/>
-        <!-- SPlayer ships under two ids; both were in knownPlayers but missing
-             here, so getPackageInfo threw and it never showed up. -->
-        <package android:name="com.young.simple.player"/>
-        <package android:name="com.ttee.leeplayer"/>
-        <!-- UPI apps — the donate screen deep-links upi://pay. Needed for
-             url_launcher to resolve an installed UPI app on Android 11+. -->
-        <intent>
-            <action android:name="android.intent.action.VIEW"/>
-            <data android:scheme="upi"/>
-        </intent>
-        <!-- System speech recogniser — TV voice search resolves this intent
-             (package visibility on Android 11+). -->
-        <intent>
-            <action android:name="android.speech.action.RECOGNIZE_SPEECH"/>
-        </intent>
-        <intent>
-            <action android:name="android.speech.RecognitionService"/>
-        </intent>
-    </queries>
-</manifest>
