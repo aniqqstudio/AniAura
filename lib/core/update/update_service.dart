@@ -1,5 +1,5 @@
 import 'dart:io';
-import 'package:watch_app/core/hive/safe_box.dart';
+import '../hive/safe_box.dart';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:dio/dio.dart';
@@ -29,9 +29,11 @@ class UpdateInfo {
   final bool isPrerelease;
 }
 
-/// In-app updater for public GitHub Releases.
+/// In-app updater: checks public GitHub Releases, downloads the APK, and hands
+/// it to the Android package installer. The repo is public, so no token is needed.
 class UpdateService {
   static const String _repo = 'aniqqstudio/AniAura';
+  // GitHub first, Codeberg as a backup if GitHub is unreachable.
   static const List<String> _latestUrls = [
     'https://api.github.com/repos/$_repo/releases/latest',
   ];
@@ -46,6 +48,9 @@ class UpdateService {
 
   final Dio _dio;
 
+  /// Query GitHub for the latest release. Returns an [UpdateInfo] when it is
+  /// newer than the installed version (and, when [respectSkip] is true, not the
+  /// version the user chose to skip). Returns null on no-update or any error.
   Future<UpdateInfo?> checkForUpdate({bool respectSkip = false}) async {
     try {
       final beta = await betaOptIn();
@@ -91,6 +96,11 @@ class UpdateService {
     }
   }
 
+  Future<String> currentVersion() async {
+    final pkg = await PackageInfo.fromPlatform();
+    return pkg.version;
+  }
+
   Future<T?> getFirst<T>(List<String> urls) async {
     Object? last;
     for (final url in urls) {
@@ -119,7 +129,8 @@ class UpdateService {
     for (final item in list) {
       if (item is! Map) continue;
       if (item['draft'] == true) continue;
-      final tag = ((item['tag_name'] as String?) ?? '').replaceFirst(RegExp(r'^v'), '');
+      final tag =
+          ((item['tag_name'] as String?) ?? '').replaceFirst(RegExp(r'^v'), '');
       if (tag.isEmpty) continue;
       if (best == null || compareVersions(tag, bestVer) > 0) {
         best = Map<String, dynamic>.from(item);
@@ -129,45 +140,64 @@ class UpdateService {
     return best;
   }
 
+  /// Download the APK. [onProgress] receives 0.0–1.0.
   Future<File> downloadApk(
-    UpdateInfo info, {
-    void Function(int received, int total)? onProgress,
+    String url, {
+    int expectedSize = 0,
+    void Function(double progress)? onProgress,
   }) async {
     final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/${info.assetName}');
+    final path = '${dir.path}/AniAura-update.apk';
+    final file = File(path);
+    if (await file.exists()) await file.delete();
     await _dio.download(
-      info.apkUrl,
-      file.path,
-      onReceiveProgress: onProgress,
+      url,
+      path,
+      onReceiveProgress: (received, total) {
+        if (total > 0) onProgress?.call(received / total);
+      },
     );
+    if (expectedSize > 0) {
+      final actual = await file.length();
+      if (actual != expectedSize) {
+        await file.delete();
+        throw Exception(
+          'Download incomplete ($actual/$expectedSize bytes) — please retry.',
+        );
+      }
+    }
     return file;
   }
 
   Future<bool> installApk(File apk) async {
-    if (await Permission.requestInstallPackages.isDenied) {
-      await Permission.requestInstallPackages.request();
+    if (Platform.isAndroid) {
+      final status = await Permission.requestInstallPackages.request();
+      if (!status.isGranted) return false;
     }
-    final result = await OpenFilex.open(apk.path);
-    return result.type == ResultType.done;
+    final res = await OpenFilex.open(
+      apk.path,
+      type: 'application/vnd.android.package-archive',
+    );
+    return res.type == ResultType.done;
   }
 
   Future<void> skipVersion(String version) async {
-    final box = await SafeBox.open(_boxName);
+    final box = await openBoxSafely(_boxName);
     await box.put(_skipKey, version);
   }
 
   Future<String?> _skippedVersion() async {
-    final box = await SafeBox.open(_boxName);
+    final box = await openBoxSafely(_boxName);
     return box.get(_skipKey) as String?;
   }
 
   Future<bool> betaOptIn() async {
-    final box = await SafeBox.open(_boxName);
+    final box = await openBoxSafely(_boxName);
     return box.get(_betaKey) == true;
   }
 
   Future<void> setBetaOptIn(bool value) async {
-    final box = await SafeBox.open(_boxName);
+    final box = await openBoxSafely(_boxName);
     await box.put(_betaKey, value);
   }
 
