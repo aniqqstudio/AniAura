@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
@@ -32,6 +34,7 @@ class _BannerAdSlotState extends State<BannerAdSlot> {
     if (!await ads.adsEnabled) return;
     final unit = ads.bannerUnitId;
     if (unit.isEmpty) return;
+    if (!mounted) return;
 
     final width = MediaQuery.sizeOf(context).width.truncate();
     final size =
@@ -82,6 +85,3 @@ class _BannerAdSlotState extends State<BannerAdSlot> {
     );
   }
 }
-
-// Local helper — avoid importing dart:async in callers just for this file.
-void unawaited(Future<void> f) {}
