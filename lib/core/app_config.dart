@@ -44,17 +44,15 @@ const String kLogIntakeUrl = 'https://AniAura-logs.log-intake.workers.dev';
 const String kProfilePickerArtworkManifestUrl =
     'https://avatars.AniAura.online/profile-picker/manifest.json';
 
-<<<<<<< HEAD
+/// Profile-picker anime zoom-lines artwork sheet.
 const String kProfileZoomLinesUrl =
     'https://avatars.AniAura.online/profile-picker/anime-zoom-lines-sheet.png?v=1';
 
-=======
->>>>>>> upstream/main
-/// Developer announcements feed (a plain JSON file in the public app repo).
+/// Developer announcements feed (a plain JSON file in this repository).
 /// The app READS this on launch to show in-app announcements — never writes.
 /// Edit + push that file to broadcast a message to every user.
 const String kAnnouncementsUrl =
-    'https://raw.githubusercontent.com/Spyou/AniAura/main/announcements.json';
+    'https://raw.githubusercontent.com/aniqqstudio/AniAura/main/announcements.json';
 
 /// TMDB API key for movie/TV trailer lookups (TrailerService). Anime trailers
 /// use AniList and need no key. Supply via `--dart-define=TMDB_API_KEY=...`,
