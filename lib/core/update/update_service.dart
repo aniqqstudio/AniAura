@@ -1,28 +1,95 @@
-import 'package:dio/dio.dart';
-import 'package:package_info_plus/package_info_plus.dart';
+import 'dart:io';
+import 'package:watch_app/core/hive/safe_box.dart';
 
-class AppUpdate {
-  const AppUpdate({
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:hive/hive.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
+
+/// A newer release found on GitHub (or the Codeberg backup).
+class UpdateInfo {
+  const UpdateInfo({
     required this.version,
-    required this.tagName,
+    required this.notes,
     required this.apkUrl,
-    required this.body,
+    required this.assetName,
+    required this.apkSize,
+    this.isPrerelease = false,
   });
+
   final String version;
-  final String tagName;
+  final String notes;
   final String apkUrl;
-  final String body;
+  final String assetName;
+  final int apkSize;
+  final bool isPrerelease;
 }
 
+/// In-app updater for public GitHub Releases.
 class UpdateService {
-  UpdateService(this._dio);
+  static const String _repo = 'aniqqstudio/AniAura';
+  static const List<String> _latestUrls = [
+    'https://api.github.com/repos/$_repo/releases/latest',
+  ];
+  static const List<String> _releasesUrls = [
+    'https://api.github.com/repos/$_repo/releases?per_page=10',
+  ];
+  static const String _boxName = 'updates';
+  static const String _skipKey = 'skippedVersion';
+  static const String _betaKey = 'betaOptIn';
+
+  UpdateService({Dio? dio}) : _dio = dio ?? Dio();
+
   final Dio _dio;
 
-  static const _repo = 'aniqqstudio/AniAura';
-  static const String _latestUrl =
-      'https://api.github.com/repos/$_repo/releases/latest';
-  static const String _releasesUrl =
-      'https://api.github.com/repos/$_repo/releases?per_page=10';
+  Future<UpdateInfo?> checkForUpdate({bool respectSkip = false}) async {
+    try {
+      final beta = await betaOptIn();
+      final release = beta
+          ? await _newestBetaRelease()
+          : await _latestStableRelease();
+      if (release == null) return null;
+
+      final rawTag = ((release['tag_name'] as String?) ?? '').trim();
+      if (rawTag.isEmpty) return null;
+      final version = rawTag.replaceFirst(RegExp(r'^v'), '');
+      final pkg = await PackageInfo.fromPlatform();
+      if (compareVersions(version, pkg.version) <= 0) return null;
+      if (respectSkip) {
+        final skipped = await _skippedVersion();
+        if (skipped == version) return null;
+      }
+
+      final assets = (release['assets'] as List?) ?? const [];
+      Map<String, dynamic>? apk;
+      for (final a in assets) {
+        if (a is! Map) continue;
+        final name = (a['name'] as String?) ?? '';
+        if (name.endsWith('.apk')) {
+          apk = Map<String, dynamic>.from(a);
+          break;
+        }
+      }
+      if (apk == null) return null;
+      final url = (apk['browser_download_url'] as String?) ?? '';
+      if (url.isEmpty) return null;
+
+      return UpdateInfo(
+        version: version,
+        notes: (release['body'] as String?) ?? '',
+        apkUrl: url,
+        assetName: (apk['name'] as String?) ?? 'update.apk',
+        apkSize: (apk['size'] as num?)?.toInt() ?? 0,
+        isPrerelease: release['prerelease'] == true,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   Future<T?> getFirst<T>(List<String> urls) async {
     Object? last;
@@ -30,53 +97,94 @@ class UpdateService {
       try {
         final res = await _dio.get<T>(
           url,
-          options: Options(
-            headers: {'Accept': 'application/vnd.github+json'},
-          ),
+          options: Options(headers: {'Accept': 'application/vnd.github+json'}),
         );
         return res.data;
       } catch (e) {
         last = e;
       }
     }
-    if (last != null) {
-      // ignore: avoid_print
-      print('UpdateService getFirst failed: $last');
-    }
     return null;
   }
 
-  Future<Map<String, dynamic>?> fetchLatestRelease() async {
-    return getFirst<Map<String, dynamic>>([_latestUrl]);
+  Future<Map<String, dynamic>?> _latestStableRelease() async {
+    return getFirst<Map<String, dynamic>>(_latestUrls);
   }
 
-  Future<List<dynamic>?> fetchReleases() async {
-    final list = await getFirst<List<dynamic>>([_releasesUrl]);
-    return list;
-  }
-
-  Future<AppUpdate?> checkForUpdate() async {
-    final info = await PackageInfo.fromPlatform();
-    final current = info.version;
-    final latest = await fetchLatestRelease();
-    if (latest == null) return null;
-    final tag = (latest['tag_name'] as String?) ?? '';
-    final version = tag.replaceFirst(RegExp(r'^v'), '');
-    if (version.isEmpty || version == current) return null;
-    final assets = (latest['assets'] as List?) ?? const [];
-    String? apk;
-    for (final a in assets) {
-      if (a is Map && (a['name'] as String?)?.endsWith('.apk') == true) {
-        apk = a['browser_download_url'] as String?;
-        break;
+  Future<Map<String, dynamic>?> _newestBetaRelease() async {
+    final list = await getFirst<List<dynamic>>(_releasesUrls);
+    if (list == null) return null;
+    Map<String, dynamic>? best;
+    String bestVer = '';
+    for (final item in list) {
+      if (item is! Map) continue;
+      if (item['draft'] == true) continue;
+      final tag = ((item['tag_name'] as String?) ?? '').replaceFirst(RegExp(r'^v'), '');
+      if (tag.isEmpty) continue;
+      if (best == null || compareVersions(tag, bestVer) > 0) {
+        best = Map<String, dynamic>.from(item);
+        bestVer = tag;
       }
     }
-    if (apk == null) return null;
-    return AppUpdate(
-      version: version,
-      tagName: tag,
-      apkUrl: apk,
-      body: (latest['body'] as String?) ?? '',
+    return best;
+  }
+
+  Future<File> downloadApk(
+    UpdateInfo info, {
+    void Function(int received, int total)? onProgress,
+  }) async {
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/${info.assetName}');
+    await _dio.download(
+      info.apkUrl,
+      file.path,
+      onReceiveProgress: onProgress,
     );
+    return file;
+  }
+
+  Future<bool> installApk(File apk) async {
+    if (await Permission.requestInstallPackages.isDenied) {
+      await Permission.requestInstallPackages.request();
+    }
+    final result = await OpenFilex.open(apk.path);
+    return result.type == ResultType.done;
+  }
+
+  Future<void> skipVersion(String version) async {
+    final box = await SafeBox.open(_boxName);
+    await box.put(_skipKey, version);
+  }
+
+  Future<String?> _skippedVersion() async {
+    final box = await SafeBox.open(_boxName);
+    return box.get(_skipKey) as String?;
+  }
+
+  Future<bool> betaOptIn() async {
+    final box = await SafeBox.open(_boxName);
+    return box.get(_betaKey) == true;
+  }
+
+  Future<void> setBetaOptIn(bool value) async {
+    final box = await SafeBox.open(_boxName);
+    await box.put(_betaKey, value);
+  }
+
+  static int compareVersions(String a, String b) {
+    List<int> parts(String v) => v
+        .split(RegExp(r'[^0-9]+'))
+        .where((s) => s.isNotEmpty)
+        .map((s) => int.tryParse(s) ?? 0)
+        .toList();
+    final pa = parts(a);
+    final pb = parts(b);
+    final n = pa.length > pb.length ? pa.length : pb.length;
+    for (var i = 0; i < n; i++) {
+      final x = i < pa.length ? pa[i] : 0;
+      final y = i < pb.length ? pb[i] : 0;
+      if (x != y) return x.compareTo(y);
+    }
+    return 0;
   }
 }
