@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""Repository migration for AniAura renames + leftover merge conflict cleanup.
-
-Idempotent. Run before dependency resolution and generation in CI.
-"""
+"""AniAura CI migration: resolve conflicts, rename stale identifiers."""
 from pathlib import Path
 import re
 
@@ -21,9 +18,19 @@ REPLACEMENTS = [
 ]
 
 CONFLICT_RE = re.compile(
-    r"<<<<<<<[^\n]*\n(.*?)=======\n.*?>>>>>>>[^\n]*\n",
+    r"<<<<<<<[^\n]*\n(.*?)=======\n(.*?)>>>>>>>[^\n]*\n",
     re.DOTALL,
 )
+
+def resolve_conflict(m):
+    head, up = m.group(1), m.group(2)
+    if any(k in up for k in ("_onMinimizing", "closeDockedPlayback", "dockedPlayer", "_iosPipChannel")):
+        chosen = up
+    elif any(k in head for k in ("_onMinimizing", "closeDockedPlayback", "dockedPlayer")):
+        chosen = head
+    else:
+        chosen = head if len(head) >= len(up) else up
+    return chosen.replace("'zangetsu/", "'AniAura/").replace('"zangetsu/', '"AniAura/')
 
 SUFFIXES = {".dart", ".arb", ".json", ".yaml", ".yml", ".kt", ".xml"}
 
@@ -37,42 +44,32 @@ for path in ROOT.rglob("*"):
         text = path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
         continue
-    updated = text
-
-    def conflict_repl(m):
-        head, up = m.group(1), m.group(2)
-        chosen = head if head.strip() else up
-        if path.name == "phone_playback_launch.dart":
-            if "closeDockedPlayback" in up and "closeDockedPlayback" not in head:
-                chosen = up
-            elif "_onMinimizing" in up and "_onMinimizing" not in head:
-                chosen = up
-        return chosen.replace("zangetsu/", "AniAura/")
-
-    updated, n_conflicts = CONFLICT_RE.subn(conflict_repl, updated)
+    updated = CONFLICT_RE.sub(resolve_conflict, text)
     for old, new in REPLACEMENTS:
         updated = updated.replace(old, new)
-
-    if path.name == "player_screen.dart" and "_iosPipChannel" in updated:
-        if "static const MethodChannel _iosPipChannel" not in updated and "static const _iosPipChannel" not in updated:
-            updated = updated.replace(
-                "static const MethodChannel _pipChannel = MethodChannel('AniAura/pip');",
-                "static const MethodChannel _pipChannel = MethodChannel('AniAura/pip');\n  static const MethodChannel _iosPipChannel = MethodChannel('AniAura/ios_pip');",
-            )
-
     if path.name == "phone_playback_launch.dart" and "closeDockedPlayback" in updated:
         if "static Future<void> closeDockedPlayback" not in updated:
             updated = updated.replace(
                 "class PhoneNativePlayer {",
-                "class PhoneNativePlayer {\n  static Future<void> closeDockedPlayback() async {\n    try { await _ch.invokeMethod('closeDocked'); } catch (_) {}\n  }\n  static void Function(bool reveal)? _onMinimizing;\n",
+                "class PhoneNativePlayer {\n"
+                "  static Future<void> closeDockedPlayback() async {\n"
+                "    try { await _ch.invokeMethod('closeDocked'); } catch (_) {}\n"
+                "  }\n"
+                "  static void Function(bool reveal)? _onMinimizing;\n",
             )
-
+    if path.name == "player_screen.dart" and "_iosPipChannel" in updated:
+        if "MethodChannel _iosPipChannel" not in updated and "const _iosPipChannel" not in updated:
+            updated = updated.replace(
+                "static const MethodChannel _pipChannel = MethodChannel('AniAura/pip');",
+                "static const MethodChannel _pipChannel = MethodChannel('AniAura/pip');\n"
+                "  static const MethodChannel _iosPipChannel = MethodChannel('AniAura/ios_pip');",
+            )
     if updated != text:
         path.write_text(updated, encoding="utf-8")
-        changed.append(str(path.relative_to(ROOT)) + (f" (resolved {n_conflicts} conflicts)" if n_conflicts else ""))
+        changed.append(str(path.relative_to(ROOT)))
 
 print("Migrated:")
 for item in changed:
-    print("- " + item)
+    print("-", item)
 if not changed:
-    print("(nothing to change)")
+    print("(nothing)")
