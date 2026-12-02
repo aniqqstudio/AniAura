@@ -9,12 +9,15 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-REPLACEMENTS = {
-    "package:AniAura_source_bridge/": "package:zangetsu_source_bridge/",
-    "AniAura_source_bridge.dart": "zangetsu_source_bridge.dart",
-    '"AniAuraProviders"': '"aniAuraProviders"',
-    "AniAuraProviders": "aniAuraProviders",
-}
+# Ordered replacements: more specific first
+REPLACEMENTS = [
+    ("package:AniAura_source_bridge/", "package:zangetsu_source_bridge/"),
+    ("AniAura_source_bridge.dart", "zangetsu_source_bridge.dart"),
+    ('"AniAuraProviders"', '"aniAuraProviders"'),
+    ("AniAuraProviders", "aniAuraProviders"),
+    # Fix invalid ARB key that starts with uppercase (not valid lowerCamelCase)
+    ('"AniAura":', '"aniAura":'),
+]
 
 SUFFIXES = {".dart", ".arb", ".json", ".yaml", ".yml", ".kt", ".xml"}
 
@@ -29,7 +32,7 @@ for path in ROOT.rglob("*"):
     except UnicodeDecodeError:
         continue
     updated = text
-    for old, new in REPLACEMENTS.items():
+    for old, new in REPLACEMENTS:
         updated = updated.replace(old, new)
     if updated != text:
         path.write_text(updated, encoding="utf-8")
