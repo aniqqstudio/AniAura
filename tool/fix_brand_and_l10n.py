@@ -45,6 +45,12 @@ for path in ROOT.rglob("*"):
     updated, n_conflicts = CONFLICT_RE.subn(r"\1", updated)
     for old, new in REPLACEMENTS:
         updated = updated.replace(old, new)
+    if path.name == "phone_playback_launch.dart" and "closeDockedPlayback" in updated:
+        if "static Future<void> closeDockedPlayback" not in updated:
+            updated = updated.replace(
+                "class PhoneNativePlayer {",
+                "class PhoneNativePlayer {\n  static Future<void> closeDockedPlayback() async {\n    try { await _ch.invokeMethod('closeDocked'); } catch (_) {}\n  }\n  static void Function(bool reveal)? _onMinimizing;\n",
+            )
     if path.name == "player_screen.dart" and "_iosPipChannel" in updated:
         if "static const MethodChannel _iosPipChannel" not in updated and "static const _iosPipChannel" not in updated:
             updated = updated.replace(
