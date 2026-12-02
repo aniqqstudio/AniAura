@@ -152,7 +152,7 @@ Yes — AniAura is fully open source under the GPL-3.0 license.
 <details>
 <summary><b>How do I get support or report a bug?</b></summary>
 <br/>
-Join the <a href="https://discord.gg/hey6vz9kg6">Discord server</a> or open an <a href="https://github.com/Spyou/AniAura/issues">issue on GitHub</a>.
+Join the <a href="https://discord.gg/CThkA33D4u">Discord server</a> or open an <a href="https://github.com/aniqqstudio/AniAura/issues">issue on GitHub</a>.
 </details>
 
 ---
@@ -172,13 +172,13 @@ Join the <a href="https://discord.gg/hey6vz9kg6">Discord server</a> or open an <
 
 <div align="center">
 
-<a href="https://discord.gg/hey6vz9kg6">
+<a href="https://discord.gg/CThkA33D4u">
   <img src="https://img.shields.io/badge/Discord-Join%20the%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"/>
 </a>
 <a href="https://www.reddit.com/r/AniAuraOfficial/s/JgDHfIOlIT">
   <img src="https://img.shields.io/badge/Reddit-Join%20the%20Community-FF4500?style=for-the-badge&logo=reddit&logoColor=white" alt="Reddit"/>
 </a>
-<a href="https://t.me/AniAuraStream">
+<a href="https://t.me/aniqqstudio">
   <img src="https://img.shields.io/badge/Telegram-Join%20the%20Channel-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"/>
 </a>
 
