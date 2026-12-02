@@ -1,30 +1,29 @@
 #!/usr/bin/env python3
 """Repository migration for AniAura renames + leftover merge conflict cleanup.
 
-This script is intentionally idempotent. It is run before dependency resolution
-and generation in CI so stale Zangetsu/AniAura merge artifacts cannot break a
-build, even when the checkout contains generated localization files or
-unresolved conflict markers.
+Idempotent. Run before dependency resolution and generation in CI.
 """
 from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Ordered replacements: more specific first
 REPLACEMENTS = [
     ("package:AniAura_source_bridge/", "package:zangetsu_source_bridge/"),
     ("AniAura_source_bridge.dart", "zangetsu_source_bridge.dart"),
     ('"AniAuraProviders"', '"aniAuraProviders"'),
     ("AniAuraProviders", "aniAuraProviders"),
-    # Invalid ARB key that starts with uppercase
     ('"AniAura":', '"aniAura":'),
-    # Dart code that still calls the old generated getter
     ("context.l10n.AniAura", "context.l10n.aniAura"),
     ("l10n.AniAura", "l10n.aniAura"),
+    ("'zangetsu/", "'AniAura/"),
+    ('"zangetsu/', '"AniAura/'),
+    ("_localCh", "_ch"),
+    ("_nativeCh", "_ch"),
+    ("_latestUrls", "[_latestUrl]"),
+    ("_releasesUrls", "[_releasesUrl]"),
 ]
 
-# Conflict marker pattern: keep the HEAD (AniAura) side
 CONFLICT_RE = re.compile(
     r"<<<<<<<[^\n]*\n(.*?)=======\n.*?>>>>>>>[^\n]*\n",
     re.DOTALL,
@@ -43,15 +42,20 @@ for path in ROOT.rglob("*"):
     except UnicodeDecodeError:
         continue
     updated = text
-    # Strip conflict markers first (prefer HEAD / AniAura side)
     updated, n_conflicts = CONFLICT_RE.subn(r"\1", updated)
     for old, new in REPLACEMENTS:
         updated = updated.replace(old, new)
+    if path.name == "player_screen.dart" and "_iosPipChannel" in updated:
+        if "static const MethodChannel _iosPipChannel" not in updated and "static const _iosPipChannel" not in updated:
+            updated = updated.replace(
+                "static const MethodChannel _pipChannel = MethodChannel('AniAura/pip');",
+                "static const MethodChannel _pipChannel = MethodChannel('AniAura/pip');\n  static const MethodChannel _iosPipChannel = MethodChannel('AniAura/ios_pip');",
+            )
     if updated != text:
         path.write_text(updated, encoding="utf-8")
-        changed.append(f"{path.relative_to(ROOT)}" + (f" (resolved {n_conflicts} conflicts)" if n_conflicts else ""))
+        changed.append(str(path.relative_to(ROOT)) + (f" (resolved {n_conflicts} conflicts)" if n_conflicts else ""))
 
-print("Migrated stale package/localization names / conflict markers in:")
+print("Migrated:")
 for item in changed:
     print("- " + item)
 if not changed:
