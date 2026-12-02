@@ -40,9 +40,6 @@ jobs:
         run: flutter pub get
 
       - name: Build debug APK
-        # The proprietary Discord SDK is gitignored, so CI builds without it.
-        # ZANGETSU_NIGHTLY gives it its own package (.nightly) + launcher name
-        # so it installs alongside release instead of "updating" it.
         env:
           ZANGETSU_NO_DISCORD: "1"
           ZANGETSU_NIGHTLY: "1"
@@ -53,16 +50,16 @@ jobs:
           cp build/app/outputs/flutter-apk/app-debug.apk AniAura-nightly.apk
           ls -lh AniAura-nightly.apk
 
-      - name: Upload APK (Actions artifact — always a zip on download)
+      - name: Upload APK (Actions artifact)
         uses: actions/upload-artifact@v4
         with:
           name: AniAura-nightly
           path: AniAura-nightly.apk
           retention-days: 14
 
-      # GitHub Release assets download as the raw file (no zip wrapper).
-      # Soft-fails if token lacks permission so the build still succeeds.
-      - name: Publish APK to continuous nightly pre-release
+      # Draft first so assets can upload on repos with immutable releases.
+      # Publish the draft from the Releases UI (or a follow-up step) when ready.
+      - name: Publish APK to draft nightly release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nightly
@@ -70,11 +67,11 @@ jobs:
           body: |
             Auto-built debug APK from `main`.
 
-            **Install:** download `AniAura-nightly.apk` below and open it.
-            (Do not use the Actions artifact zip if your phone fails to extract it.)
+            **Install:** download `AniAura-nightly.apk` and open it on your phone.
 
             Package id uses the `.nightly` suffix so it installs next to a release build.
           files: AniAura-nightly.apk
+          draft: true
           prerelease: true
           make_latest: false
           generate_release_notes: false
