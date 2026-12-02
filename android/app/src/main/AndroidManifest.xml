@@ -42,20 +42,6 @@
     <!-- Android TV leanback: required=false so the app still installs on phones. -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
-    <!-- enableOnBackInvokedCallback stays FALSE. Turning on Android's predictive
-         back gesture froze the UI when swiping back on some GPUs (confirmed on a
-         MediaTek Helio G100 / Mali-G57) under Impeller — the gesture's route-
-         snapshot render hangs there. We don't draw the predictive peek anyway
-         (no PredictiveBackPageTransitionsBuilder), so this just uses the legacy
-         back gesture, which works everywhere. Re-enabling needs both the theme
-         transition builder AND a re-test on that device. -->
-    <!-- android:icon below is the brand mark, NOT whichever launcher icon is
-         selected. That one value is what the system shows in the installer,
-         Settings → Apps, notifications, recents and share sheets, and it cannot
-         follow the user's pick: Android resolves it at install time, while the
-         <activity-alias> icons further down only ever affect the home screen.
-         So it names the current mark and stays there — someone who picks Katana
-         or Classic changes their home screen, not this. -->
     <application
         android:label="@string/app_name"
         android:extractNativeLibs="true"
@@ -81,21 +67,16 @@
             </intent-filter>
         </receiver>
         <service android:name=".RemoteConnectionService" android:exported="false" android:foregroundServiceType="connectedDevice"/>
-        <!-- Phone remote QR pairing scanner (ZXing Android Embedded): portrait on phones. -->
         <activity
             android:name="com.journeyapps.barcodescanner.CaptureActivity"
             android:screenOrientation="portrait"
             tools:replace="android:screenOrientation"/>
-        <!-- flutter_background_service declares this service but without a
-             foregroundServiceType, which Android 14+ requires for dataSync.
-             Same attrs as the plugin + the type (merged, no conflict). -->
         <service
             android:name="id.flutter.flutter_background_service.BackgroundService"
             android:enabled="true"
             android:exported="true"
             android:stopWithTask="false"
             android:foregroundServiceType="dataSync" />
-        <!-- Keeps the process alive for native torrent downloads (phase 2). -->
         <service
             android:name=".TorrentDownloadService"
             android:exported="false"
@@ -110,28 +91,10 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
             android:windowSoftInputMode="adjustResize">
-            <!-- Specifies an Android theme to apply to this Activity as soon as
-                 the Android process has started. This theme is visible to the user
-                 while the Flutter UI initializes. After that, this theme continues
-                 to determine the Window background behind the Flutter UI. -->
             <meta-data
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
-            <!-- Flutter's `flutter run` / IDE launch parses THIS file (not the
-                 merged APK) and requires an <activity> with MAIN + LAUNCHER. It
-                 ignores <activity-alias>, so putting the phone launcher only on
-                 the aliases below makes the tool fail with "package identifier
-                 or launch activity not found" whenever no built APK is sitting
-                 in build/ yet (first run, after clean, Cursor/VS Code debug).
-
-                 The aliases remain the real home-screen entries (Settings →
-                 Appearance flips them). src/release/AndroidManifest.xml strips
-                 this filter so a shipped APK does not grow a second icon.
-
-                 LEANBACK stays on the activity itself. TV has no icon picker and
-                 uses android:banner, and moving this would risk the app losing
-                 its home entry on a TV entirely. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -140,8 +103,6 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
-            <!-- Tracker OAuth redirects (AniList / MyAnimeList / Simkl) sent back
-                 to AniAura://<host> and captured by app_links. -->
             <intent-filter android:autoVerify="false">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -150,32 +111,17 @@
                 <data android:scheme="AniAura" android:host="mal-auth"/>
                 <data android:scheme="AniAura" android:host="simkl-auth"/>
                 <data android:scheme="AniAura" android:host="mangabaka-auth"/>
-                <!-- Shared-title deep link: AniAura://open?d=…&t=… (see OpenLinkService). -->
                 <data android:scheme="AniAura" android:host="open"/>
                 <data android:scheme="AniAura" android:host="room"/>
-                <!-- TV pairing QR: AniAura://pair?code=… (see OpenLinkService). -->
                 <data android:scheme="AniAura" android:host="pair"/>
                 <data android:scheme="AniAura-remote" android:host="remote"/>
             </intent-filter>
-            <!-- Keep the hostless Discord callback separate from tracker hosts. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="discord-1518610045422665748"/>
             </intent-filter>
-            <!-- "Open with" for local video files, so a file manager / Downloads
-                 offers AniAura the way it offers any other player.
-
-                 Deliberately NOT http/https: claiming those would put AniAura
-                 in the chooser for every video link on the web, which is the
-                 fast way to make the app feel like spyware. file:// and
-                 content:// only — something the user already has on the device.
-
-                 Separate <intent-filter> from the AniAura:// block above on
-                 purpose: within one filter Android ORs the schemes with the
-                 mime types, so merging them would also claim AniAura://*
-                 video/* and, worse, every file:// host for the tracker hosts. -->
             <intent-filter android:label="@string/app_name">
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
@@ -187,9 +133,6 @@
                 <data android:mimeType="application/vnd.apple.mpegurl"/>
             </intent-filter>
         </activity>
-
-        <!-- Continue Watching home-screen widget (2x2 and 4x2). Refreshed only
-             when the app pushes an update; no periodic wake-ups. -->
         <receiver android:name=".ContinueWidgetWide" android:exported="false"
             android:label="Continue Watching (wide)">
             <intent-filter>
@@ -206,17 +149,6 @@
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/widget_continue_small_info" />
         </receiver>
-
-        <!-- Home-screen icon choices. Each alias is the same MainActivity behind a
-             different icon; exactly ONE is ever enabled, and AppIconService flips
-             them via PackageManager.setComponentEnabledSetting.
-
-             Aliases (rather than swapping a drawable) are the only way Android
-             allows this: the launcher icon is baked into the manifest at install
-             time and cannot be changed at runtime.
-
-             Renaming or removing an alias orphans it on users' home screens, so
-             these names are permanent once shipped. -->
         <activity-alias
             android:name=".MainActivityCrescent"
             android:targetActivity=".MainActivity"
@@ -253,19 +185,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity-alias>
-
-        <!-- Hosts a CloudStream plugin's own settings UI (it casts the Context to
-             AppCompatActivity and shows a BottomSheetDialogFragment). Transparent
-             Material theme; finishes when the sheet is dismissed. -->
         <activity
             android:name=".cloudstream.CloudStreamSettingsActivity"
             android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Theme.CloudStreamSettings"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" />
-        <!-- Invisible AppCompatActivity used only to (re)load CloudStream plugins
-             that cast their load context to AppCompatActivity (our main screen is a
-             FlutterActivity). Transparent, no history, hidden from recents. -->
         <activity
             android:name=".cloudstream.CsPluginLoaderActivity"
             android:exported="false"
@@ -274,19 +199,29 @@
             android:excludeFromRecents="true"
             android:theme="@style/Theme.CloudStreamSettings"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" />
-        <!-- Hosts an Aniyomi extension's ConfigurableAnimeSource settings UI via a
-             PreferenceFragmentCompat. Launched by AniyomiBridge.openSourceSettings. -->
         <activity
             android:name=".aniyomi.AniyomiSettingsActivity"
             android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Theme.AniyomiSettings"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" />
-        <!-- Hosts a Mihon extension's ConfigurableSource settings UI via a
-             PreferenceFragmentCompat. Launched by MihonBridge.openSourceSettings. -->
         <activity
             android:name=".mihon.MihonSettingsActivity"
             android:exported="false"
             android:taskAffinity=""
             android:theme="@style/Theme.MihonSettings"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode" />
+    </application>
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="upi"/>
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH"/>
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
+    </queries>
+</manifest>
