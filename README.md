@@ -10,12 +10,12 @@
 
 <br/>
 
-[![Latest Release](https://img.shields.io/github/v/release/Spyou/AniAura?style=for-the-badge&label=Release&color=FF4D57&logo=github)](https://github.com/Spyou/AniAura/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/Spyou/AniAura/total?style=for-the-badge&color=FF4D57&logo=android&logoColor=white)](https://github.com/Spyou/AniAura/releases)
-[![Stars](https://img.shields.io/github/stars/Spyou/AniAura?style=for-the-badge&color=FF4D57&logo=github)](https://github.com/Spyou/AniAura/stargazers)
-[![Forks](https://img.shields.io/github/forks/Spyou/AniAura?style=for-the-badge&color=FF4D57&logo=github)](https://github.com/Spyou/AniAura/network/members)
-[![License](https://img.shields.io/github/license/Spyou/AniAura?style=for-the-badge&color=FF4D57)](LICENSE)
-[![Issues](https://img.shields.io/github/issues/Spyou/AniAura?style=for-the-badge&color=FF4D57&logo=github)](https://github.com/Spyou/AniAura/issues)
+[![Latest Release](https://img.shields.io/github/v/release/aniqqstudio/AniAura?style=for-the-badge&label=Release&color=FF4D57&logo=github)](https://github.com/aniqqstudio/AniAura/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/aniqqstudio/AniAura/total?style=for-the-badge&color=FF4D57&logo=android&logoColor=white)](https://github.com/aniqqstudio/AniAura/releases)
+[![Stars](https://img.shields.io/github/stars/aniqqstudio/AniAura?style=for-the-badge&color=FF4D57&logo=github)](https://github.com/aniqqstudio/AniAura/stargazers)
+[![Forks](https://img.shields.io/github/forks/aniqqstudio/AniAura?style=for-the-badge&color=FF4D57&logo=github)](https://github.com/aniqqstudio/AniAura/network/members)
+[![License](https://img.shields.io/github/license/aniqqstudio/AniAura?style=for-the-badge&color=FF4D57)](LICENSE)
+[![Issues](https://img.shields.io/github/issues/aniqqstudio/AniAura?style=for-the-badge&color=FF4D57&logo=github)](https://github.com/aniqqstudio/AniAura/issues)
 
 <br/>
 
@@ -28,7 +28,7 @@
 
 <br/>
 
-<a href="https://github.com/Spyou/AniAura/releases/latest">
+<a href="https://github.com/aniqqstudio/AniAura/releases/latest">
   <img src="https://img.shields.io/badge/⬇️_DOWNLOAD_ZANGETSU-FF4D57?style=for-the-badge&logo=android&logoColor=white&labelColor=1a1a2e" alt="Download AniAura" height="42"/>
 </a>
 &nbsp;
@@ -75,7 +75,7 @@ It focuses on **discovery**, **tracking**, **syncing**, and **personal library m
 
 ## ⬇️ Download
 
-Get the latest version from the **[GitHub Releases](https://github.com/Spyou/AniAura/releases/latest)** page.
+Get the latest version from the **[GitHub Releases](https://github.com/aniqqstudio/AniAura/releases/latest)** page.
 
 <div align="center">
 
@@ -204,7 +204,7 @@ A heartfelt thank you to everyone who has contributed to the development of AniA
 
 <div align="center">
 
-<a href="https://github.com/Spyou/AniAura/graphs/contributors">
+<a href="https://github.com/aniqqstudio/AniAura/graphs/contributors">
   <img alt="GitHub contributors" src="https://img.shields.io/github/contributors/Spyou/AniAura?style=for-the-badge&label=Contributors&labelColor=1a1a2e&color=FF4D57" />
 </a>
 
@@ -235,11 +235,11 @@ AniAura is licensed under the **[GNU GPL-3.0](LICENSE)**. See the included licen
 
 <br/>
 
-[⭐ Star the repository](https://github.com/Spyou/AniAura)
+[⭐ Star the repository](https://github.com/aniqqstudio/AniAura)
 &nbsp;&nbsp;•&nbsp;&nbsp;
-[⬇️ Download](https://github.com/Spyou/AniAura/releases/latest)
+[⬇️ Download](https://github.com/aniqqstudio/AniAura/releases/latest)
 &nbsp;&nbsp;•&nbsp;&nbsp;
-[🐛 Report an issue](https://github.com/Spyou/AniAura/issues)
+[🐛 Report an issue](https://github.com/aniqqstudio/AniAura/issues)
 
 <br/>
 
