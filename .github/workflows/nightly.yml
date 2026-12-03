@@ -2,7 +2,6 @@ name: Nightly debug build
 
 on:
   schedule:
-    # 08:30 UTC = 2:00pm IST (GitHub cron is always UTC).
     - cron: "30 8 * * *"
   workflow_dispatch:
 
@@ -16,7 +15,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -25,6 +24,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -39,17 +39,20 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Apply AniAura brand icon + regenerate launcher icons
+      - name: Brand icon (optional)
         run: |
-          pip install --quiet pillow
-          python3 tool/apply_brand_icon.py
-          dart run flutter_launcher_icons
+          set -e
+          if [ -f tool/apply_brand_icon.py ]; then
+            pip install --quiet pillow || true
+            python3 tool/apply_brand_icon.py || echo "brand icon skip"
+            dart run flutter_launcher_icons || echo "launcher icons skip"
+          fi
 
-      - name: Build debug APK
+      - name: Build debug APK (arm64 only — faster CI)
         env:
           ZANGETSU_NO_DISCORD: "1"
           ZANGETSU_NIGHTLY: "1"
-        run: flutter build apk --debug
+        run: flutter build apk --debug --target-platform android-arm64
 
       - name: Rename APK for clear download name
         run: |
@@ -63,25 +66,23 @@ jobs:
           path: AniAura-nightly.apk
           retention-days: 14
 
-      - name: Remove previous nightly release/tag (immutable-release workaround)
+      - name: Remove previous nightly release/tag
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete nightly --yes 2>/dev/null || true
           git push origin :refs/tags/nightly 2>/dev/null || true
 
-      - name: Publish APK to draft nightly release (direct .apk download)
+      - name: Publish APK to draft nightly release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: nightly
           name: AniAura Nightly (debug)
           body: |
-            Auto-built debug APK from `main` (run ${{ github.run_number }}).
+            Auto-built **arm64** debug APK from `main` (run ${{ github.run_number }}).
 
-            **Install:** download `AniAura-nightly.apk` below and open it.
-            No zip extract needed.
-
-            Package id uses the `.nightly` suffix so it installs next to a release build.
+            **Install:** download `AniAura-nightly.apk` and open it.
+            Package id uses `.nightly` so it installs next to release.
           files: AniAura-nightly.apk
           draft: true
           prerelease: true
