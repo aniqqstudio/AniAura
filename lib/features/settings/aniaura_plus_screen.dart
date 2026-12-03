@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/ads/ads_prefs.dart';
+import '../../core/di/injector.dart';
+import '../../core/plus/crypto_payment_code.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text.dart';
 import '../../core/ui/settings_widgets.dart';
+import '../auth/auth_cubit.dart';
+import '../auth/auth_screens.dart';
 
-/// AniAura+ membership screen (local prefs until Play Billing is live).
+/// AniAura+ — free-tier ads stay low; Plus via test toggle or crypto memo code.
 class AniAuraPlusScreen extends StatefulWidget {
   const AniAuraPlusScreen({super.key});
 
@@ -22,6 +27,8 @@ class _AniAuraPlusScreenState extends State<AniAuraPlusScreen> {
   bool _extraDownloads = false;
   bool _prioritySources = false;
   bool _badge = true;
+  PaymentCodeInfo? _payCode;
+  String? _payError;
 
   @override
   void initState() {
@@ -36,6 +43,18 @@ class _AniAuraPlusScreenState extends State<AniAuraPlusScreen> {
     final extra = await _prefs.extraDownloads;
     final prio = await _prefs.prioritySources;
     final badge = await _prefs.showPlusBadge;
+
+    PaymentCodeInfo? code;
+    String? payError;
+    final auth = sl.isRegistered<AuthCubit>() ? sl<AuthCubit>().state : null;
+    if (auth != null && auth.isLoggedIn && auth.user != null) {
+      try {
+        code = await CryptoPaymentCode.codeForUser(auth.user!.id);
+      } catch (e) {
+        payError = '$e';
+      }
+    }
+
     if (!mounted) return;
     setState(() {
       _isPlus = isPlus;
@@ -44,6 +63,8 @@ class _AniAuraPlusScreenState extends State<AniAuraPlusScreen> {
       _extraDownloads = extra;
       _prioritySources = prio;
       _badge = badge;
+      _payCode = code;
+      _payError = payError;
       _loading = false;
     });
   }
@@ -53,8 +74,19 @@ class _AniAuraPlusScreenState extends State<AniAuraPlusScreen> {
     await _reload();
   }
 
+  Future<void> _copy(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Copied')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final loggedIn =
+        sl.isRegistered<AuthCubit>() && sl<AuthCubit>().state.isLoggedIn;
+
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: settingsAppBar('AniAura+'),
@@ -64,9 +96,10 @@ class _AniAuraPlusScreenState extends State<AniAuraPlusScreen> {
           Text('Go further with Plus', style: AppText.headline),
           const SizedBox(height: 8),
           Text(
-            'Free AniAura keeps ads gentle: banners only on Home/Search, '
-            'almost never a full-screen ad, and never over video.\n\n'
-            'AniAura+ is for people who want the app quieter and a bit sharper.',
+            'Free users only see light banners (Home/Search). '
+            'No full-screen spam. Never over video.\n\n'
+            'Plus unlocks the perks below. No Google Play fee required — '
+            'pay with crypto using your unique code, or use the test switch while developing.',
             style: AppText.body.copyWith(
               color: AppColors.textSecondary,
               height: 1.45,
@@ -76,37 +109,111 @@ class _AniAuraPlusScreenState extends State<AniAuraPlusScreen> {
           SettingsSectionLabel('Included with Plus', first: true),
           SettingsCard(
             children: [
-              _perk(Icons.block, 'No ads', 'Banners and full-screen ads stay off'),
-              _perk(
-                Icons.hd_outlined,
-                'Prefer higher quality',
-                'Remember HD / higher stream when sources allow',
-              ),
-              _perk(
-                Icons.download_for_offline_outlined,
-                'Extra download slots',
-                'More parallel downloads when the queue is busy',
-              ),
-              _perk(
-                Icons.bolt_outlined,
-                'Source priority hints',
-                'Prefer healthier sources when resolving streams',
-              ),
-              _perk(
-                Icons.workspace_premium_outlined,
-                'Plus badge',
-                'Optional mark on your profile face in the app',
-              ),
+              _perk(Icons.block, 'No ads', 'Banners off completely'),
+              _perk(Icons.hd_outlined, 'Prefer HD',
+                  'Higher quality when the source allows'),
+              _perk(Icons.download_for_offline_outlined, 'Extra downloads',
+                  'More parallel downloads'),
+              _perk(Icons.bolt_outlined, 'Priority sources',
+                  'Prefer healthier sources'),
+              _perk(Icons.workspace_premium_outlined, 'Plus badge',
+                  'Optional mark on your profile'),
             ],
           ),
-          const SizedBox(height: 16),
-          SettingsSectionLabel('This device (test)'),
+          const SizedBox(height: 20),
+          SettingsSectionLabel('Pay with crypto (no Play Console)'),
           Text(
-            'Real Google Play purchase is not connected yet. '
-            'These switches only unlock Plus features on this phone for design/testing.',
+            'Each account gets a random payment code. Put that exact code in the '
+            'transfer memo/note. Only that account can be upgraded when the code matches — '
+            'so random people cannot steal Plus.',
             style: AppText.caption.copyWith(color: AppColors.textTertiary),
           ),
           const SizedBox(height: 8),
+          SettingsCard(
+            children: [
+              if (!loggedIn)
+                ListTile(
+                  leading: Icon(Icons.login, color: AppColors.accent),
+                  title: Text('Sign in first', style: AppText.body),
+                  subtitle: Text(
+                    'Codes are tied to your account',
+                    style: AppText.caption,
+                  ),
+                  onTap: () async {
+                    await Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const LoginScreen(),
+                      ),
+                    );
+                    await _reload();
+                  },
+                )
+              else if (_payCode == null)
+                ListTile(
+                  title: Text(_payError ?? 'Could not create code',
+                      style: AppText.body),
+                )
+              else ...[
+                ListTile(
+                  title: Text('Your payment code', style: AppText.body),
+                  subtitle: Text(
+                    _payCode!.code,
+                    style: AppText.headline.copyWith(
+                      letterSpacing: 1.2,
+                      color: AppColors.accent,
+                    ),
+                  ),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.copy_rounded),
+                    onPressed: () => _copy(_payCode!.code),
+                  ),
+                ),
+                ListTile(
+                  title: Text('Valid until', style: AppText.body),
+                  subtitle: Text(
+                    _payCode!.expiresAt.toLocal().toString().split('.').first,
+                    style: AppText.caption,
+                  ),
+                ),
+                ListTile(
+                  title: Text('Network / amount', style: AppText.body),
+                  subtitle: Text(
+                    '${CryptoPaymentCode.networkHint}\n${CryptoPaymentCode.amountHint}',
+                    style: AppText.caption,
+                  ),
+                ),
+                ListTile(
+                  title: Text('Wallet address', style: AppText.body),
+                  subtitle: Text(
+                    CryptoPaymentCode.walletAddress.isEmpty
+                        ? 'Owner has not published an address yet — ask on Telegram/Discord'
+                        : CryptoPaymentCode.walletAddress,
+                    style: AppText.caption,
+                  ),
+                  trailing: CryptoPaymentCode.walletAddress.isEmpty
+                      ? null
+                      : IconButton(
+                          icon: const Icon(Icons.copy_rounded),
+                          onPressed: () =>
+                              _copy(CryptoPaymentCode.walletAddress),
+                        ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: Text(
+                    'Rules:\n'
+                    '• Memo/note MUST be exactly your code\n'
+                    '• Wrong memo = no Plus (money may need manual help)\n'
+                    '• Code expires in 48 hours — open this screen again for a new one\n'
+                    '• After you pay, message support with tx id + code; owner confirms and unlocks',
+                    style: AppText.caption.copyWith(height: 1.4),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 16),
+          SettingsSectionLabel('This device (dev / owner test)'),
           SettingsCard(
             children: [
               if (_loading)
@@ -117,7 +224,7 @@ class _AniAuraPlusScreenState extends State<AniAuraPlusScreen> {
                       Icon(Icons.workspace_premium, color: AppColors.accent),
                   title: Text('AniAura+ on this device', style: AppText.body),
                   subtitle: Text(
-                    _isPlus ? 'Plus perks active' : 'Off — free / low-ads mode',
+                    _isPlus ? 'Plus active' : 'Off',
                     style: AppText.caption,
                   ),
                   value: _isPlus,
@@ -128,10 +235,6 @@ class _AniAuraPlusScreenState extends State<AniAuraPlusScreen> {
                   secondary: Icon(Icons.ad_units_outlined,
                       color: AppColors.textSecondary),
                   title: Text('Remove ads only', style: AppText.body),
-                  subtitle: Text(
-                    _removeAds ? 'Ads hidden' : 'Follow free-tier ad rules',
-                    style: AppText.caption,
-                  ),
                   value: _removeAds,
                   activeColor: AppColors.accent,
                   onChanged: _isPlus
@@ -189,16 +292,16 @@ class _AniAuraPlusScreenState extends State<AniAuraPlusScreen> {
             ],
           ),
           const SizedBox(height: 24),
-          SettingsSectionLabel('How real payment will work'),
+          SettingsSectionLabel('Google login (free)'),
           Text(
-            '1. You create a Google Play developer account.\n'
-            '2. In Play Console you add the app and a product like '
-            'aniaura_plus_monthly.\n'
-            '3. In the app we add the in_app_purchase package and a buy button.\n'
-            '4. Google handles card / Play balance — you never see the card.\n'
-            '5. After purchase, Play tells the app “owned” → we set Plus on.\n\n'
-            'Sideload builds can later use Stripe (card) or a crypto payment '
-            'link; those need a small server webhook. Not required for the first version.',
+            'Google Sign-In does NOT need the \$25 Play Console. '
+            'It needs a free Google Cloud OAuth client + Supabase Google provider.\n\n'
+            'Send when ready:\n'
+            '• Web Client ID\n'
+            '• Web Client Secret (Supabase only)\n'
+            '• Android Client ID (package com.spyou.watch_app)\n'
+            '• SHA-1 of your signing key\n\n'
+            'Guide in repo: lib/core/plus/google_auth_setup.md',
             style: AppText.body.copyWith(
               color: AppColors.textSecondary,
               height: 1.45,
