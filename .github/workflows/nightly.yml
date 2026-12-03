@@ -39,6 +39,12 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Apply AniAura brand icon + regenerate launcher icons
+        run: |
+          pip install --quiet pillow
+          python3 tool/apply_brand_icon.py
+          dart run flutter_launcher_icons
+
       - name: Build debug APK
         env:
           ZANGETSU_NO_DISCORD: "1"
@@ -57,16 +63,12 @@ jobs:
           path: AniAura-nightly.apk
           retention-days: 14
 
-      # Repo has immutable releases: cannot attach files to an already-published
-      # tag. Delete the old `nightly` release/tag, then create a fresh draft with assets.
       - name: Remove previous nightly release/tag (immutable-release workaround)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete nightly --yes 2>/dev/null || true
           git push origin :refs/tags/nightly 2>/dev/null || true
-          # Also clear any leftover release that reused the same title without tag
-          true
 
       - name: Publish APK to draft nightly release (direct .apk download)
         uses: softprops/action-gh-release@v2
