@@ -1,16 +1,18 @@
 import 'package:flutter/foundation.dart';
 
-/// Ad unit IDs and feature flags.
+/// Ad unit IDs and low-frequency policy.
 ///
-/// Debug builds use Google official **test** units so developers never click real ads.
-/// Profile/release builds use AniQQ Studio AdMob units.
+/// Free users should rarely see full-screen ads. Banners are subtle;
+/// interstitials are capped hard so people are not interrupted while browsing.
 class AdsConfig {
   AdsConfig._();
 
-  /// Master switch. Set false to compile out behavior without removing code.
   static const bool enabled = true;
 
-  /// Android AdMob App ID (must match AndroidManifest meta-data).
+  /// When true, free tier never auto-shows interstitials (banners only).
+  /// Safer UX; turn false only if you intentionally want rare full-screens.
+  static const bool bannersOnlyDefault = true;
+
   static const String androidAppId = kDebugMode
       ? 'ca-app-pub-3940256099942544~3347511713'
       : 'ca-app-pub-3789848201437175~5442456290';
@@ -23,11 +25,15 @@ class AdsConfig {
       ? 'ca-app-pub-3940256099942544/1033173712'
       : 'ca-app-pub-3789848201437175/2624721262';
 
-  /// Rewarded not created yet — debug uses Google test rewarded unit only.
   static const String rewardedUnitId =
       'ca-app-pub-3940256099942544/5224354917';
 
-  static const Duration interstitialCooldown = Duration(minutes: 3);
-  static const int maxInterstitialsPerSession = 4;
-  static const Duration postPlayerQuietPeriod = Duration(minutes: 2);
+  /// Long gap between full-screen ads (if interstitials are ever enabled).
+  static const Duration interstitialCooldown = Duration(minutes: 12);
+
+  /// At most one full-screen ad per app session when interstitials are on.
+  static const int maxInterstitialsPerSession = 1;
+
+  /// No ads for a long time after watching something.
+  static const Duration postPlayerQuietPeriod = Duration(minutes: 8);
 }

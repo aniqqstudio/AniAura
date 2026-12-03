@@ -1,0 +1,23 @@
+name: Patch Plus + Search ads
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tool/patch_plus_and_search_ads.py
+      - name: Commit
+        run: |
+          git config user.name "AniQQ Studio"
+          git config user.email "dewanjahidhossain004@gmail.com"
+          git add -A
+          if git diff --staged --quiet; then echo "No changes"; else
+            git commit -m "Settings AniAura+ link, Search banner, banners-only free tier"
+            git push origin HEAD:main
+          fi
