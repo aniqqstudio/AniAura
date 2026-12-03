@@ -1,0 +1,55 @@
+name: Restore injector.dart
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Restore injector from known-good commit and wire AdsService
+        run: |
+          set -e
+          GOOD=e34bb9e382177da75007237995fb45bbbd8abd0f
+          curl -fsSL "https://raw.githubusercontent.com/aniqqstudio/AniAura/${GOOD}/lib/core/di/injector.dart" \
+            -o lib/core/di/injector.dart
+          python3 << 'PY'
+          from pathlib import Path
+          p = Path("lib/core/di/injector.dart")
+          inj = p.read_text()
+          if "ads_service.dart" not in inj:
+              inj = inj.replace(
+                  "import '../announce/announcement.dart';\n",
+                  "import '../ads/ads_service.dart';\nimport '../announce/announcement.dart';\n",
+              )
+          if "createAdsService" not in inj:
+              inj = inj.replace(
+                  "  sl.registerSingleton<AppMode>(AppMode(isTv: isTv));\n",
+                  "  sl.registerSingleton<AppMode>(AppMode(isTv: isTv));\n"
+                  "  sl.registerSingleton<AdsService>(createAdsService());\n"
+                  "  unawaited(sl<AdsService>().init());\n",
+              )
+          p.write_text(inj)
+          print("restored bytes", p.stat().st_size)
+          assert p.stat().st_size > 10000
+          assert "createAdsService" in inj
+          PY
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "AniQQ Studio"
+          git config user.email "dewanjahidhossain004@gmail.com"
+          git add lib/core/di/injector.dart
+          if git diff --staged --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Restore injector.dart and register AdsService (AdMob)"
+            git push origin HEAD:main
+          fi
