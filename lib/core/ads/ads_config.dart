@@ -23,10 +23,9 @@ class AdsConfig {
       ? 'ca-app-pub-3940256099942544/1033173712'
       : 'ca-app-pub-3789848201437175/2624721262';
 
-  /// Optional rewarded — not configured yet; interstitial id is only a placeholder.
-  static const String rewardedUnitId = kDebugMode
-      ? 'ca-app-pub-3940256099942544/5224354917'
-      : 'ca-app-pub-3789848201437175/2624721262';
+  /// Rewarded not created yet — debug uses Google test rewarded unit only.
+  static const String rewardedUnitId =
+      'ca-app-pub-3940256099942544/5224354917';
 
   static const Duration interstitialCooldown = Duration(minutes: 3);
   static const int maxInterstitialsPerSession = 4;

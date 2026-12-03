@@ -11,19 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Restore injector from known-good commit and wire AdsService
+      - name: Ensure AdsService is registered in injector
         run: |
           set -e
-          GOOD=e34bb9e382177da75007237995fb45bbbd8abd0f
-          curl -fsSL "https://raw.githubusercontent.com/aniqqstudio/AniAura/${GOOD}/lib/core/di/injector.dart" \
-            -o lib/core/di/injector.dart
           python3 << 'PY'
           from pathlib import Path
           p = Path("lib/core/di/injector.dart")
           inj = p.read_text()
+          if len(inj) < 10000:
+              raise SystemExit("injector.dart still corrupted; abort")
           if "ads_service.dart" not in inj:
               inj = inj.replace(
                   "import '../announce/announcement.dart';\n",
@@ -37,9 +34,8 @@ jobs:
                   "  unawaited(sl<AdsService>().init());\n",
               )
           p.write_text(inj)
-          print("restored bytes", p.stat().st_size)
-          assert p.stat().st_size > 10000
-          assert "createAdsService" in inj
+          print("bytes", p.stat().st_size)
+          assert "createAdsService" in p.read_text()
           PY
 
       - name: Commit and push if changed
@@ -48,8 +44,8 @@ jobs:
           git config user.email "dewanjahidhossain004@gmail.com"
           git add lib/core/di/injector.dart
           if git diff --staged --quiet; then
-            echo "No changes"
+            echo "No injector changes needed"
           else
-            git commit -m "Restore injector.dart and register AdsService (AdMob)"
+            git commit -m "DI: register AdsService after AppMode (non-blocking init)"
             git push origin HEAD:main
           fi
