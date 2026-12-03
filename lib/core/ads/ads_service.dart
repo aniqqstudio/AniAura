@@ -120,6 +120,7 @@ class AdMobAdsService implements AdsService {
 
   @override
   Future<void> preloadInterstitial() async {
+    if (AdsConfig.bannersOnlyDefault) return;
     if (!await adsEnabled) return;
     if (_interstitial != null || _loadingInterstitial) return;
     _loadingInterstitial = true;
@@ -161,6 +162,7 @@ class AdMobAdsService implements AdsService {
   @override
   Future<bool> showInterstitialIfReady({String placement = 'default'}) async {
     try {
+      if (AdsConfig.bannersOnlyDefault) return false;
       if (!await adsEnabled) return false;
       if (_withinQuietPeriod()) return false;
       if (!_cooldownOk()) return false;

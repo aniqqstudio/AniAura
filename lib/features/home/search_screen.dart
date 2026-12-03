@@ -14,6 +14,7 @@ import '../../core/ui/app_toast.dart';
 import '../../core/zmode/zmode_module.dart';
 import '../../core/zmode/zmode_ids.dart';
 import '../../core/zmode/metadata_filters.dart';
+import '../../core/ads/banner_ad_slot.dart';
 import '../../core/app_mode.dart';
 import '../../core/di/injector.dart';
 import '../../core/mode/content_mode.dart';
@@ -891,6 +892,7 @@ class _SearchViewState extends State<_SearchView>
 
     return Scaffold(
       backgroundColor: AppColors.bg,
+      bottomNavigationBar: const BannerAdSlot(placement: 'search'),
       // bottom: false — the shell's floating dock overlays the content
       // (extendBody); a full SafeArea would clip results at the dock's edge.
       body: SafeArea(

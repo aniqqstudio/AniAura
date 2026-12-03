@@ -133,6 +133,12 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
                 ),
               ),
               SettingsTile(
+                icon: Icons.workspace_premium_outlined,
+                title: 'AniAura+',
+                subtitle: 'No ads, HD preference, extra downloads',
+                onTap: () => _push(const AniAuraPlusScreen()),
+              ),
+              SettingsTile(
                 icon: Icons.favorite_border_rounded,
                 title: context.l10n.supportTheApp,
                 subtitle: context.l10n.buyMeACoffee,
