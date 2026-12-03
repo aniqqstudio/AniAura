@@ -62,7 +62,9 @@ android {
     defaultConfig {
         applicationId = "com.spyou.watch_app"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        minSdk = flutter.minSdkVersion
+        // Floor at 21 (Android 5.0): Flutter + Google Mobile Ads + modern
+        // media stack. Older OS versions are not practical in 2026.
+        minSdk = maxOf(flutter.minSdkVersion, 21)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

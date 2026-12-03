@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
+import '../../core/ads/banner_ad_slot.dart';
 import '../../core/app_mode.dart';
 import '../../core/di/injector.dart';
 import '../../core/stremio/stremio_poster_shape.dart';
@@ -1807,6 +1808,12 @@ class _HomeViewState extends State<_HomeView> {
                   );
                 },
               ),
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: BannerAdSlot(placement: 'home'),
+            ),
             ),
           ],
         ),

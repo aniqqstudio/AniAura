@@ -51,6 +51,7 @@ import '../../core/provider/provider_downloader.dart';
 import '../../core/provider/provider_registry.dart';
 import '../../core/state/active_source_cubit.dart';
 import '../../core/theme/app_colors.dart';
+import 'aniaura_plus_screen.dart';
 import '../../core/locale/app_language_picker.dart';
 import '../../l10n/l10n.dart';
 import '../../core/mode/content_mode_cubit.dart';
