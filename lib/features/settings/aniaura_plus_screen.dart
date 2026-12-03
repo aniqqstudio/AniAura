@@ -76,11 +76,7 @@ class _AniAuraPlusScreenState extends State<AniAuraPlusScreen> {
           SettingsSectionLabel('Included with Plus', first: true),
           SettingsCard(
             children: [
-              _perk(
-                Icons.block_flipped,
-                'No ads',
-                'Banners and full-screen ads stay off',
-              ),
+              _perk(Icons.block, 'No ads', 'Banners and full-screen ads stay off'),
               _perk(
                 Icons.hd_outlined,
                 'Prefer higher quality',
@@ -117,8 +113,8 @@ class _AniAuraPlusScreenState extends State<AniAuraPlusScreen> {
                 const ListTile(title: Text('Loading…'))
               else ...[
                 SwitchListTile(
-                  secondary: Icon(Icons.workspace_premium,
-                      color: AppColors.accent),
+                  secondary:
+                      Icon(Icons.workspace_premium, color: AppColors.accent),
                   title: Text('AniAura+ on this device', style: AppText.body),
                   subtitle: Text(
                     _isPlus ? 'Plus perks active' : 'Off — free / low-ads mode',
