@@ -8,22 +8,139 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apply seed hook
+      - name: Restore phone sources UI from Zangetsu
         run: |
           set -e
-          f=lib/core/di/injector.dart
-          if ! grep -q "default_providers.dart" "$f"; then
-            sed -i "s|import '../provider/provider_repo_registry.dart';|import '../provider/provider_repo_registry.dart';\nimport '../provider/default_providers.dart';|" "$f"
-          fi
-          if ! grep -q "seedDefaultProvidersIfNeeded" "$f"; then
-            sed -i "s|  sl.registerSingleton<ProviderRegistry>(registry);|  sl.registerSingleton<ProviderRegistry>(registry);\n  // First-run: default streaming sources when none installed.\n  unawaited(seedDefaultProvidersIfNeeded());|" "$f"
-          fi
-          grep -n "seedDefault\|default_providers" "$f" | head -5
+          curl -fsSL "https://raw.githubusercontent.com/Spyou/Zangetsu/main/lib/features/sources/zangetsu_sources_screen_phone.dart" \
+            -o lib/features/sources/AniAura_sources_screen_phone.dart
+          python3 <<'PY'
+          from pathlib import Path
+          p = Path('lib/features/sources/AniAura_sources_screen_phone.dart')
+          t = p.read_text()
+          t = t.replace("part of 'zangetsu_sources_screen.dart';", "part of 'AniAura_sources_screen.dart';")
+          t = t.replace('ZangetsuSourcesScreen', 'AniAuraSourcesScreen')
+          t = t.replace('zangetsuProviders', 'aniAuraProviders')
+          t = t.replace('Zangetsu', 'AniAura')
+          t = t.replace('zangetsu', 'AniAura')
+          p.write_text(t)
+          assert '_showAddRepoDialog' in t
+          assert 'onPressed: () {}' not in t
+          print('phone UI restored', len(t))
+          PY
+      - name: Empty-state one-tap + seed force
+        run: |
+          python3 <<'PY'
+          from pathlib import Path
+          p = Path('lib/features/search/browse_sources_list.dart')
+          t = p.read_text()
+          if 'seedDefaultProvidersIfNeeded' not in t:
+              old = '''      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Text(
+          nothingInstalled
+              ? context.l10n.noSourcesInstalled
+              : context.l10n.noMatchesFound,
+          style: AppText.caption,
+          textAlign: TextAlign.center,
+        ),
+      );'''
+              new = '''      return Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              nothingInstalled
+                  ? context.l10n.noSourcesInstalled
+                  : context.l10n.noMatchesFound,
+              style: AppText.caption,
+              textAlign: TextAlign.center,
+            ),
+            if (nothingInstalled) ...[
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () async {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Installing default sources…')),
+                  );
+                  await seedDefaultProvidersIfNeeded(force: true);
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Installed — reopen Sources if list still empty')),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.download_rounded),
+                label: const Text('Install default sources'),
+              ),
+            ],
+          ],
+        ),
+      );'''
+              if old not in t:
+                  raise SystemExit('empty state pattern not found')
+              t = t.replace(old, new, 1)
+              if "import '../../core/provider/default_providers.dart';" not in t:
+                  t = "import '../../core/provider/default_providers.dart';\n" + t
+              p.write_text(t)
+              print('empty CTA added')
+          else:
+              print('empty CTA already present')
+          Path('lib/core/provider/default_providers.dart').write_text('''import 'package:flutter/foundation.dart';
+
+import '../di/injector.dart';
+import 'provider_registry.dart';
+import 'provider_repo_registry.dart';
+
+const String kDefaultProviderRepoUrl =
+    'https://raw.githubusercontent.com/Spyou/zangetsu-providers/main/index.json';
+
+Future<void> seedDefaultProvidersIfNeeded({bool force = false}) async {
+  if (!sl.isRegistered<ProviderRegistry>() ||
+      !sl.isRegistered<ProviderReposRegistry>()) {
+    return;
+  }
+  final registry = sl<ProviderRegistry>();
+  final repos = sl<ProviderReposRegistry>();
+  if (!force && registry.getAllInstalled().isNotEmpty) return;
+  try {
+    debugPrint('[default_providers] seeding $kDefaultProviderRepoUrl force=$force');
+    final repo = await repos.fetchAndCache(kDefaultProviderRepoUrl);
+    final have = {for (final e in registry.getAllInstalled()) e.name};
+    var ok = 0;
+    for (final s in repo.sources) {
+      if (s.nsfw) continue;
+      if (!force && have.contains(s.id)) continue;
+      try {
+        final fileUrl = repos.resolveFileUrl(repo, s);
+        final logo = ProviderReposRegistry.resolveLogoUrl(repo, s) ?? '';
+        await registry.install(
+          sourceId: s.id,
+          fileUrl: fileUrl,
+          repoUrl: repo.url,
+          displayName: s.name,
+          version: s.version,
+          logoUrl: logo,
+          force: force,
+        );
+        ok++;
+      } catch (e) {
+        debugPrint('[default_providers] skip ${s.id}: $e');
+      }
+    }
+    debugPrint('[default_providers] installed $ok sources');
+  } catch (e, st) {
+    debugPrint('[default_providers] seed failed: $e\\n$st');
+  }
+}
+''')
+          print('seed updated')
+          PY
       - run: |
           git config user.name "AniQQ Studio"
           git config user.email "dewanjahidhossain004@gmail.com"
           git add -A
           if git diff --staged --quiet; then echo no changes; else
-            git commit -m "Hook seedDefaultProvidersIfNeeded after ProviderRegistry registration"
+            git commit -m "Restore working Add-repo UI; one-tap Install default sources"
             git push origin HEAD:main
           fi
