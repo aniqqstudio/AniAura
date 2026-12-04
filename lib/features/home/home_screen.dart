@@ -1808,12 +1808,12 @@ class _HomeViewState extends State<_HomeView> {
                   );
                 },
               ),
+            ),
             const Positioned(
               left: 0,
               right: 0,
               bottom: 0,
               child: BannerAdSlot(placement: 'home'),
-            ),
             ),
           ],
         ),
