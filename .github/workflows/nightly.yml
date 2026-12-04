@@ -21,32 +21,8 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Restore sources phone UI from upstream
-        run: |
-          set -euo pipefail
-          curl -fsSL "https://raw.githubusercontent.com/Spyou/Zangetsu/main/lib/features/sources/zangetsu_sources_screen_phone.dart" \
-            -o lib/features/sources/AniAura_sources_screen_phone.dart
-          python3 -c "
-from pathlib import Path
-p = Path('lib/features/sources/AniAura_sources_screen_phone.dart')
-t = p.read_text()
-t = t.replace(\"part of 'zangetsu_sources_screen.dart';\", \"part of 'AniAura_sources_screen.dart';\")
-t = t.replace('ZangetsuSourcesScreen', 'AniAuraSourcesScreen')
-t = t.replace('zangetsuProviders', 'aniAuraProviders')
-t = t.replace('Zangetsu', 'AniAura')
-t = t.replace('zangetsu', 'AniAura')
-p.write_text(t)
-assert '_showAddRepoDialog' in t
-print('restored', len(t))
-"
-
-      - name: Ensure default providers seed helper
-        run: |
-          python3 -c "
-from pathlib import Path
-Path('lib/core/provider/default_providers.dart').write_text('''import \'package:flutter/foundation.dart\';\n\nimport \'../di/injector.dart\';\nimport \'provider_registry.dart\';\nimport \'provider_repo_registry.dart\';\n\nconst String kDefaultProviderRepoUrl =\n    \'https://raw.githubusercontent.com/Spyou/zangetsu-providers/main/index.json\';\n\nFuture<void> seedDefaultProvidersIfNeeded({bool force = false}) async {\n  if (!sl.isRegistered<ProviderRegistry>() ||\n      !sl.isRegistered<ProviderReposRegistry>()) {\n    return;\n  }\n  final registry = sl<ProviderRegistry>();\n  final repos = sl<ProviderReposRegistry>();\n  if (!force && registry.getAllInstalled().isNotEmpty) return;\n  try {\n    debugPrint(\'[default_providers] seeding \$kDefaultProviderRepoUrl force=\$force\');\n    final repo = await repos.fetchAndCache(kDefaultProviderRepoUrl);\n    final have = {for (final e in registry.getAllInstalled()) e.name};\n    var ok = 0;\n    for (final s in repo.sources) {\n      if (s.nsfw) continue;\n      if (!force && have.contains(s.id)) continue;\n      try {\n        final fileUrl = repos.resolveFileUrl(repo, s);\n        final logo = ProviderReposRegistry.resolveLogoUrl(repo, s) ?? \'\';\n        await registry.install(\n          sourceId: s.id,\n          fileUrl: fileUrl,\n          repoUrl: repo.url,\n          displayName: s.name,\n          version: s.version,\n          logoUrl: logo,\n          force: force,\n        );\n        ok++;\n      } catch (e) {\n        debugPrint(\'[default_providers] skip \${s.id}: \$e\');\n      }\n    }\n    debugPrint(\'[default_providers] installed \$ok sources\');\n  } catch (e, st) {\n    debugPrint(\'[default_providers] seed failed: \$e\\n\$st\');\n  }\n}\n''')
-print('seed helper written')
-"
+      - name: Restore sources phone UI
+        run: python3 tool/restore_sources_ui.py
 
       - uses: actions/setup-java@v4
         with:
@@ -60,20 +36,10 @@ print('seed helper written')
           channel: stable
           cache: true
 
-      - name: Gradle speed flags
-        run: |
-          mkdir -p ~/.gradle
-          printf '%s\n' \
-            'org.gradle.parallel=true' \
-            'org.gradle.caching=true' \
-            'org.gradle.configureondemand=true' \
-            'org.gradle.daemon=false' \
-            'kotlin.incremental=false' >> ~/.gradle/gradle.properties
-
       - name: Fix brand and l10n
         run: python3 tool/fix_brand_and_l10n.py
 
-      - name: flutter pub get
+      - name: Install dependencies
         run: flutter pub get
 
       - name: Build debug APK (arm64)
@@ -92,7 +58,6 @@ print('seed helper written')
           name: AniAura-nightly
           path: AniAura-nightly.apk
           retention-days: 14
-          compression-level: 0
 
       - name: Publish draft nightly release
         env:
@@ -102,5 +67,5 @@ print('seed helper written')
           git push origin :refs/tags/nightly 2>/dev/null || true
           gh release create nightly AniAura-nightly.apk \
             --title "AniAura Nightly (debug)" \
-            --notes "Debug arm64 APK (run ${{ github.run_number }}). Uninstall old nightly first." \
+            --notes "Debug arm64 APK (run ${{ github.run_number }})." \
             --draft --prerelease || true
