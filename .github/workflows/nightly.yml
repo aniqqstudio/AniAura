@@ -35,6 +35,87 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Restore working AniAura sources phone UI (from upstream)
+        run: |
+          set -e
+          curl -fsSL "https://raw.githubusercontent.com/Spyou/Zangetsu/main/lib/features/sources/zangetsu_sources_screen_phone.dart" \
+            -o lib/features/sources/AniAura_sources_screen_phone.dart
+          python3 <<'PY'
+          from pathlib import Path
+          p = Path('lib/features/sources/AniAura_sources_screen_phone.dart')
+          t = p.read_text()
+          t = t.replace("part of 'zangetsu_sources_screen.dart';", "part of 'AniAura_sources_screen.dart';")
+          t = t.replace('ZangetsuSourcesScreen', 'AniAuraSourcesScreen')
+          t = t.replace('zangetsuProviders', 'aniAuraProviders')
+          t = t.replace('Zangetsu', 'AniAura')
+          t = t.replace('zangetsu', 'AniAura')
+          p.write_text(t)
+          assert '_showAddRepoDialog' in t
+          assert 'onPressed: () {}' not in t
+          print('OK restored phone sources UI', len(t))
+          # Ensure seed import on main sources screen
+          main = Path('lib/features/sources/AniAura_sources_screen.dart')
+          mt = main.read_text()
+          if "default_providers.dart" not in mt:
+              mt = mt.replace(
+                  "import '../../core/provider/provider_repo_registry.dart';\n",
+                  "import '../../core/provider/provider_repo_registry.dart';\n"
+                  "import '../../core/provider/default_providers.dart';\n",
+                  1,
+              )
+              main.write_text(mt)
+          # force seed API
+          Path('lib/core/provider/default_providers.dart').write_text('''import 'package:flutter/foundation.dart';
+
+import '../di/injector.dart';
+import 'provider_registry.dart';
+import 'provider_repo_registry.dart';
+
+const String kDefaultProviderRepoUrl =
+    'https://raw.githubusercontent.com/Spyou/zangetsu-providers/main/index.json';
+
+Future<void> seedDefaultProvidersIfNeeded({bool force = false}) async {
+  if (!sl.isRegistered<ProviderRegistry>() ||
+      !sl.isRegistered<ProviderReposRegistry>()) {
+    return;
+  }
+  final registry = sl<ProviderRegistry>();
+  final repos = sl<ProviderReposRegistry>();
+  if (!force && registry.getAllInstalled().isNotEmpty) return;
+  try {
+    debugPrint('[default_providers] seeding $kDefaultProviderRepoUrl force=$force');
+    final repo = await repos.fetchAndCache(kDefaultProviderRepoUrl);
+    final have = {for (final e in registry.getAllInstalled()) e.name};
+    var ok = 0;
+    for (final s in repo.sources) {
+      if (s.nsfw) continue;
+      if (!force && have.contains(s.id)) continue;
+      try {
+        final fileUrl = repos.resolveFileUrl(repo, s);
+        final logo = ProviderReposRegistry.resolveLogoUrl(repo, s) ?? '';
+        await registry.install(
+          sourceId: s.id,
+          fileUrl: fileUrl,
+          repoUrl: repo.url,
+          displayName: s.name,
+          version: s.version,
+          logoUrl: logo,
+          force: force,
+        );
+        ok++;
+      } catch (e) {
+        debugPrint('[default_providers] skip ${s.id}: $e');
+      }
+    }
+    debugPrint('[default_providers] installed $ok sources');
+  } catch (e, st) {
+    debugPrint('[default_providers] seed failed: $e\n$st');
+  }
+}
+''')
+          print('seed helpers ready')
+          PY
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -77,7 +158,6 @@ jobs:
             dart run flutter_launcher_icons || echo "launcher icons skip"
           fi
 
-      # Debug + arm64 only + skip second pub resolve = main time wins.
       - name: Build debug APK (arm64 only — faster CI)
         env:
           ZANGETSU_NO_DISCORD: "1"
@@ -119,7 +199,7 @@ jobs:
             **Install:** download `AniAura-nightly.apk` and open it.
             Package id uses `.nightly` so it installs next to release.
 
-            Includes first-launch default streaming sources seed when empty.
+            Working Add-repo UI restored; default streaming sources seed on first launch.
           files: AniAura-nightly.apk
           draft: true
           prerelease: true
