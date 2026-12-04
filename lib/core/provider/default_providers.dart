@@ -23,7 +23,7 @@ Future<void> seedDefaultProvidersIfNeeded() async {
   final repos = sl<ProviderReposRegistry>();
 
   // Already set up (user or previous seed).
-  if (registry.getAllRaw().isNotEmpty) return;
+  if (registry.getAllInstalled().isNotEmpty) return;
 
   try {
     debugPrint('[default_providers] seeding $kDefaultProviderRepoUrl');
