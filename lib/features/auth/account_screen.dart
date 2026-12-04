@@ -16,11 +16,11 @@ import 'auth_screens_tv.dart' show LoginScreenTv;
 import 'pair_tv_screen.dart';
 import 'reconnect.dart';
 
-/// Sign-in, cloud backup and TV pairing for the Zangetsu account.
+/// Sign-in, cloud backup and TV pairing for the AniAura account.
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
-  static const title = 'Zangetsu account';
+  static const title = 'AniAura account';
 
   static String statusLabel(BuildContext context, AuthState auth) =>
       auth.needsReconnect ? context.l10n.reconnectToSyncLibrary : 'Signed in';

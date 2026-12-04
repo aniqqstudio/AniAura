@@ -15,9 +15,9 @@ class AboutSettingsScreen extends StatefulWidget {
 
 class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
   static const String _websiteUrl = 'https://AniAura.online';
-  static const String _telegramUrl = 'https://t.me/+9mQlsdvDlo83Mjk1';
+  static const String _telegramUrl = 'https://t.me/aniqqstudio';
   static const String _discordUrl = kDiscordInviteUrl;
-  static const String _githubUrl = 'https://github.com/Spyou/AniAura';
+  static const String _githubUrl = 'https://github.com/aniqqstudio/AniAura';
 
   final UpdateService _updateService = UpdateService();
   bool _betaUpdates = false;
@@ -51,7 +51,6 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
         children: [
           const _ProfileCard(),
           const SizedBox(height: 24),
-          // Contributors — above Social, opens the full list.
           SettingsCard(
             children: [
               SettingsTile(
@@ -74,7 +73,7 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
               SettingsTile(
                 icon: Icons.send_rounded,
                 title: context.l10n.telegram,
-                subtitle: context.l10n.communityChat,
+                subtitle: '@aniqqstudio',
                 onTap: () => _open(_telegramUrl),
               ),
               SettingsTile(
@@ -120,12 +119,10 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
                   value: _betaUpdates,
                   activeThumbColor: AppColors.accent,
                   onChanged: (v) async {
-                    // Turning it on: confirm first so it's never a silent opt-in.
                     if (v && !await confirmJoinBeta(context)) return;
                     await _updateService.setBetaOptIn(v);
                     if (!mounted) return;
                     setState(() => _betaUpdates = v);
-                    // Then check right away so a waiting beta shows up.
                     if (v && context.mounted) {
                       maybeShowUpdateDialog(context, manual: true);
                     }
@@ -171,8 +168,6 @@ class _AboutSettingsScreenState extends State<AboutSettingsScreen> {
   }
 }
 
-/// The app header: the clean logo mark, name and version floating on the page
-/// (no grey box), then the lead-developer card.
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard();
 
@@ -196,7 +191,6 @@ class _ProfileCard extends StatelessWidget {
   }
 }
 
-/// The "Developer" row inside the profile card.
 class _DeveloperRow extends StatelessWidget {
   const _DeveloperRow();
 
@@ -209,7 +203,7 @@ class _DeveloperRow extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: () async {
-            final uri = Uri.parse('https://github.com/spyou');
+            final uri = Uri.parse('https://github.com/aniqqstudio');
             if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
               await launchUrl(uri, mode: LaunchMode.platformDefault);
             }
@@ -217,15 +211,14 @@ class _DeveloperRow extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              // One solid dark grey, matching the app's cards.
               color: AppColors.settingsCard,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               children: [
                 const TeamAvatar(
-                  url: 'https://github.com/spyou.png?size=200',
-                  name: 'Spyou',
+                  url: 'https://github.com/aniqqstudio.png?size=200',
+                  name: 'AniQQ Studio',
                   size: 46,
                 ),
                 const SizedBox(width: 14),
@@ -234,7 +227,7 @@ class _DeveloperRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Spyou',
+                        'AniQQ Studio',
                         style: AppText.headline.copyWith(
                           color: AppColors.textPrimary,
                           fontWeight: FontWeight.w700,
