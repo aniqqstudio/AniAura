@@ -8,12 +8,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: python3 tool/patch_seed_defaults.py
+      - name: Apply seed hook
+        run: |
+          set -e
+          f=lib/core/di/injector.dart
+          if ! grep -q "default_providers.dart" "$f"; then
+            sed -i "s|import '../provider/provider_repo_registry.dart';|import '../provider/provider_repo_registry.dart';\nimport '../provider/default_providers.dart';|" "$f"
+          fi
+          if ! grep -q "seedDefaultProvidersIfNeeded" "$f"; then
+            sed -i "s|  sl.registerSingleton<ProviderRegistry>(registry);|  sl.registerSingleton<ProviderRegistry>(registry);\n  // First-run: default streaming sources when none installed.\n  unawaited(seedDefaultProvidersIfNeeded());|" "$f"
+          fi
+          grep -n "seedDefault\|default_providers" "$f" | head -5
       - run: |
           git config user.name "AniQQ Studio"
           git config user.email "dewanjahidhossain004@gmail.com"
           git add -A
-          if git diff --staged --quiet; then echo ok; else
-            git commit -m "Hook first-launch default streaming source seed"
+          if git diff --staged --quiet; then echo no changes; else
+            git commit -m "Hook seedDefaultProvidersIfNeeded after ProviderRegistry registration"
             git push origin HEAD:main
           fi
