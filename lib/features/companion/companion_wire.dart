@@ -40,7 +40,7 @@ const companionPairingVersion = 2;
 
 /// Error the TV returns to a phone that still sends a version-1 proof.
 const companionOldPhoneError =
-    'Update Zangetsu on this phone to pair with the TV.';
+    'Update AniAura on this phone to pair with the TV.';
 
 /// Error a phone shows when the TV still speaks pairing version 1.
 const companionOldTvError =

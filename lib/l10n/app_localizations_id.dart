@@ -1490,7 +1490,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get inAppMiniPlayerSubtitle =>
-      'Keep watching while browsing Zangetsu. Pinch to resize.';
+      'Keep watching while browsing AniAura. Pinch to resize.';
 
   @override
   String get autoPictureInPicture => 'Gambar dalam gambar otomatis';

@@ -220,7 +220,7 @@ void main() {
       }
       // Profile and login are two separate rows.
       expect(find.text('Watching as Home'), findsOneWidget);
-      expect(find.text('Zangetsu account'), findsOneWidget);
+      expect(find.text('AniAura account'), findsOneWidget);
       expect(find.text('Sign in to sync'), findsOneWidget);
       expect(find.text('Profiles'), findsOneWidget);
       // Notifications is Android-only (its sole entry), so its category is absent
@@ -279,7 +279,7 @@ void main() {
 
       await tester.pageBack();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Zangetsu account'));
+      await tester.tap(find.text('AniAura account'));
       await tester.pumpAndSettle();
 
       expect(find.text('Not signed in'), findsOneWidget);
@@ -513,7 +513,7 @@ void main() {
     expect(find.text('Providers'), findsNothing);
     expect(find.text('Sources'), findsNothing);
 
-    await tester.tap(find.text('Zangetsu account'));
+    await tester.tap(find.text('AniAura account'));
     await tester.pumpAndSettle();
     expect(find.text('Backup & Restore'), findsOneWidget);
   });

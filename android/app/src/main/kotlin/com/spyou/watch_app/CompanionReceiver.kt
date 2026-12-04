@@ -278,7 +278,7 @@ object CompanionReceiver {
      */
     const val pairingVersion = 2
     /** Error the TV sends to a phone speaking an older pairing version. */
-    const val oldPhoneError = "Update Zangetsu on this phone to pair with the TV."
+    const val oldPhoneError = "Update AniAura on this phone to pair with the TV."
     /** Error the phone shows when the TV speaks an older pairing version. */
     const val oldTvError = "Update Zangetsu on the TV to pair with this phone."
 
