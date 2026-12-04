@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "30 8 * * *"
   workflow_dispatch:
+    inputs:
+      refresh_icons:
+        description: "Regenerate launcher icons (slower)"
+        type: boolean
+        default: false
 
 concurrency:
   group: nightly-debug
@@ -15,9 +20,20 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 35
+    env:
+      GRADLE_OPTS: >-
+        -Dorg.gradle.daemon=false
+        -Dorg.gradle.parallel=true
+        -Dorg.gradle.caching=true
+        -Dorg.gradle.configureondemand=true
+        -Dkotlin.incremental=false
+        -Xmx4g
+        -XX:MaxMetaspaceSize=1g
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -33,13 +49,26 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Gradle speed flags
+        run: |
+          mkdir -p ~/.gradle
+          cat >> ~/.gradle/gradle.properties <<'EOF'
+          org.gradle.parallel=true
+          org.gradle.caching=true
+          org.gradle.configureondemand=true
+          org.gradle.daemon=false
+          kotlin.incremental=false
+          android.builder.sdkDownload=true
+          EOF
+
       - name: Fix stale renamed-package and localization identifiers
         run: python3 tool/fix_brand_and_l10n.py
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Brand icon (optional)
+      - name: Brand icon (optional / manual)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_icons == true }}
         run: |
           set -e
           if [ -f tool/apply_brand_icon.py ]; then
@@ -48,11 +77,16 @@ jobs:
             dart run flutter_launcher_icons || echo "launcher icons skip"
           fi
 
+      # Debug + arm64 only + skip second pub resolve = main time wins.
       - name: Build debug APK (arm64 only — faster CI)
         env:
           ZANGETSU_NO_DISCORD: "1"
           ZANGETSU_NIGHTLY: "1"
-        run: flutter build apk --debug --target-platform android-arm64
+        run: |
+          flutter build apk --debug \
+            --target-platform android-arm64 \
+            --no-pub \
+            --no-tree-shake-icons
 
       - name: Rename APK for clear download name
         run: |
@@ -65,6 +99,7 @@ jobs:
           name: AniAura-nightly
           path: AniAura-nightly.apk
           retention-days: 14
+          compression-level: 0
 
       - name: Remove previous nightly release/tag
         env:
@@ -83,6 +118,8 @@ jobs:
 
             **Install:** download `AniAura-nightly.apk` and open it.
             Package id uses `.nightly` so it installs next to release.
+
+            Includes first-launch default streaming sources seed when empty.
           files: AniAura-nightly.apk
           draft: true
           prerelease: true
