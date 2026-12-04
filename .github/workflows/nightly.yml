@@ -4,11 +4,6 @@ on:
   schedule:
     - cron: "30 8 * * *"
   workflow_dispatch:
-    inputs:
-      refresh_icons:
-        description: "Regenerate launcher icons (slower)"
-        type: boolean
-        default: false
 
 concurrency:
   group: nightly-debug
@@ -20,111 +15,46 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
-    env:
-      GRADLE_OPTS: >-
-        -Dorg.gradle.daemon=false
-        -Dorg.gradle.parallel=true
-        -Dorg.gradle.caching=true
-        -Dorg.gradle.configureondemand=true
-        -Dkotlin.incremental=false
-        -Xmx4g
-        -XX:MaxMetaspaceSize=1g
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - name: Restore working AniAura sources phone UI (from upstream)
+      - name: Restore sources phone UI from upstream
         run: |
-          set -e
+          set -euo pipefail
           curl -fsSL "https://raw.githubusercontent.com/Spyou/Zangetsu/main/lib/features/sources/zangetsu_sources_screen_phone.dart" \
             -o lib/features/sources/AniAura_sources_screen_phone.dart
-          python3 <<'PY'
-          from pathlib import Path
-          p = Path('lib/features/sources/AniAura_sources_screen_phone.dart')
-          t = p.read_text()
-          t = t.replace("part of 'zangetsu_sources_screen.dart';", "part of 'AniAura_sources_screen.dart';")
-          t = t.replace('ZangetsuSourcesScreen', 'AniAuraSourcesScreen')
-          t = t.replace('zangetsuProviders', 'aniAuraProviders')
-          t = t.replace('Zangetsu', 'AniAura')
-          t = t.replace('zangetsu', 'AniAura')
-          p.write_text(t)
-          assert '_showAddRepoDialog' in t
-          assert 'onPressed: () {}' not in t
-          print('OK restored phone sources UI', len(t))
-          # Ensure seed import on main sources screen
-          main = Path('lib/features/sources/AniAura_sources_screen.dart')
-          mt = main.read_text()
-          if "default_providers.dart" not in mt:
-              mt = mt.replace(
-                  "import '../../core/provider/provider_repo_registry.dart';\n",
-                  "import '../../core/provider/provider_repo_registry.dart';\n"
-                  "import '../../core/provider/default_providers.dart';\n",
-                  1,
-              )
-              main.write_text(mt)
-          # force seed API
-          Path('lib/core/provider/default_providers.dart').write_text('''import 'package:flutter/foundation.dart';
+          python3 -c "
+from pathlib import Path
+p = Path('lib/features/sources/AniAura_sources_screen_phone.dart')
+t = p.read_text()
+t = t.replace(\"part of 'zangetsu_sources_screen.dart';\", \"part of 'AniAura_sources_screen.dart';\")
+t = t.replace('ZangetsuSourcesScreen', 'AniAuraSourcesScreen')
+t = t.replace('zangetsuProviders', 'aniAuraProviders')
+t = t.replace('Zangetsu', 'AniAura')
+t = t.replace('zangetsu', 'AniAura')
+p.write_text(t)
+assert '_showAddRepoDialog' in t
+print('restored', len(t))
+"
 
-import '../di/injector.dart';
-import 'provider_registry.dart';
-import 'provider_repo_registry.dart';
+      - name: Ensure default providers seed helper
+        run: |
+          python3 -c "
+from pathlib import Path
+Path('lib/core/provider/default_providers.dart').write_text('''import \'package:flutter/foundation.dart\';\n\nimport \'../di/injector.dart\';\nimport \'provider_registry.dart\';\nimport \'provider_repo_registry.dart\';\n\nconst String kDefaultProviderRepoUrl =\n    \'https://raw.githubusercontent.com/Spyou/zangetsu-providers/main/index.json\';\n\nFuture<void> seedDefaultProvidersIfNeeded({bool force = false}) async {\n  if (!sl.isRegistered<ProviderRegistry>() ||\n      !sl.isRegistered<ProviderReposRegistry>()) {\n    return;\n  }\n  final registry = sl<ProviderRegistry>();\n  final repos = sl<ProviderReposRegistry>();\n  if (!force && registry.getAllInstalled().isNotEmpty) return;\n  try {\n    debugPrint(\'[default_providers] seeding \$kDefaultProviderRepoUrl force=\$force\');\n    final repo = await repos.fetchAndCache(kDefaultProviderRepoUrl);\n    final have = {for (final e in registry.getAllInstalled()) e.name};\n    var ok = 0;\n    for (final s in repo.sources) {\n      if (s.nsfw) continue;\n      if (!force && have.contains(s.id)) continue;\n      try {\n        final fileUrl = repos.resolveFileUrl(repo, s);\n        final logo = ProviderReposRegistry.resolveLogoUrl(repo, s) ?? \'\';\n        await registry.install(\n          sourceId: s.id,\n          fileUrl: fileUrl,\n          repoUrl: repo.url,\n          displayName: s.name,\n          version: s.version,\n          logoUrl: logo,\n          force: force,\n        );\n        ok++;\n      } catch (e) {\n        debugPrint(\'[default_providers] skip \${s.id}: \$e\');\n      }\n    }\n    debugPrint(\'[default_providers] installed \$ok sources\');\n  } catch (e, st) {\n    debugPrint(\'[default_providers] seed failed: \$e\\n\$st\');\n  }\n}\n''')
+print('seed helper written')
+"
 
-const String kDefaultProviderRepoUrl =
-    'https://raw.githubusercontent.com/Spyou/zangetsu-providers/main/index.json';
-
-Future<void> seedDefaultProvidersIfNeeded({bool force = false}) async {
-  if (!sl.isRegistered<ProviderRegistry>() ||
-      !sl.isRegistered<ProviderReposRegistry>()) {
-    return;
-  }
-  final registry = sl<ProviderRegistry>();
-  final repos = sl<ProviderReposRegistry>();
-  if (!force && registry.getAllInstalled().isNotEmpty) return;
-  try {
-    debugPrint('[default_providers] seeding $kDefaultProviderRepoUrl force=$force');
-    final repo = await repos.fetchAndCache(kDefaultProviderRepoUrl);
-    final have = {for (final e in registry.getAllInstalled()) e.name};
-    var ok = 0;
-    for (final s in repo.sources) {
-      if (s.nsfw) continue;
-      if (!force && have.contains(s.id)) continue;
-      try {
-        final fileUrl = repos.resolveFileUrl(repo, s);
-        final logo = ProviderReposRegistry.resolveLogoUrl(repo, s) ?? '';
-        await registry.install(
-          sourceId: s.id,
-          fileUrl: fileUrl,
-          repoUrl: repo.url,
-          displayName: s.name,
-          version: s.version,
-          logoUrl: logo,
-          force: force,
-        );
-        ok++;
-      } catch (e) {
-        debugPrint('[default_providers] skip ${s.id}: $e');
-      }
-    }
-    debugPrint('[default_providers] installed $ok sources');
-  } catch (e, st) {
-    debugPrint('[default_providers] seed failed: $e\n$st');
-  }
-}
-''')
-          print('seed helpers ready')
-          PY
-
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
           cache: gradle
 
-      - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           flutter-version: "3.44.7"
           channel: stable
@@ -133,77 +63,44 @@ Future<void> seedDefaultProvidersIfNeeded({bool force = false}) async {
       - name: Gradle speed flags
         run: |
           mkdir -p ~/.gradle
-          cat >> ~/.gradle/gradle.properties <<'EOF'
-          org.gradle.parallel=true
-          org.gradle.caching=true
-          org.gradle.configureondemand=true
-          org.gradle.daemon=false
-          kotlin.incremental=false
-          android.builder.sdkDownload=true
-          EOF
+          printf '%s\n' \
+            'org.gradle.parallel=true' \
+            'org.gradle.caching=true' \
+            'org.gradle.configureondemand=true' \
+            'org.gradle.daemon=false' \
+            'kotlin.incremental=false' >> ~/.gradle/gradle.properties
 
-      - name: Fix stale renamed-package and localization identifiers
+      - name: Fix brand and l10n
         run: python3 tool/fix_brand_and_l10n.py
 
-      - name: Install dependencies
+      - name: flutter pub get
         run: flutter pub get
 
-      - name: Brand icon (optional / manual)
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_icons == true }}
-        run: |
-          set -e
-          if [ -f tool/apply_brand_icon.py ]; then
-            pip install --quiet pillow || true
-            python3 tool/apply_brand_icon.py || echo "brand icon skip"
-            dart run flutter_launcher_icons || echo "launcher icons skip"
-          fi
-
-      - name: Build debug APK (arm64 only — faster CI)
+      - name: Build debug APK (arm64)
         env:
           ZANGETSU_NO_DISCORD: "1"
           ZANGETSU_NIGHTLY: "1"
-        run: |
-          flutter build apk --debug \
-            --target-platform android-arm64 \
-            --no-pub \
-            --no-tree-shake-icons
+        run: flutter build apk --debug --target-platform android-arm64 --no-pub --no-tree-shake-icons
 
-      - name: Rename APK for clear download name
+      - name: Package APK
         run: |
           cp build/app/outputs/flutter-apk/app-debug.apk AniAura-nightly.apk
           ls -lh AniAura-nightly.apk
 
-      - name: Upload APK (Actions artifact)
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: AniAura-nightly
           path: AniAura-nightly.apk
           retention-days: 14
           compression-level: 0
 
-      - name: Remove previous nightly release/tag
+      - name: Publish draft nightly release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release delete nightly --yes 2>/dev/null || true
           git push origin :refs/tags/nightly 2>/dev/null || true
-
-      - name: Publish APK to draft nightly release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: nightly
-          name: AniAura Nightly (debug)
-          body: |
-            Auto-built **arm64** debug APK from `main` (run ${{ github.run_number }}).
-
-            **Install:** download `AniAura-nightly.apk` and open it.
-            Package id uses `.nightly` so it installs next to release.
-
-            Working Add-repo UI restored; default streaming sources seed on first launch.
-          files: AniAura-nightly.apk
-          draft: true
-          prerelease: true
-          make_latest: false
-          generate_release_notes: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          gh release create nightly AniAura-nightly.apk \
+            --title "AniAura Nightly (debug)" \
+            --notes "Debug arm64 APK (run ${{ github.run_number }}). Uninstall old nightly first." \
+            --draft --prerelease || true

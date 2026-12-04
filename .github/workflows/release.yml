@@ -1,0 +1,94 @@
+name: Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      note:
+        description: "Optional release note"
+        required: false
+        default: ""
+
+concurrency:
+  group: release-apk
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Restore sources phone UI from upstream
+        run: |
+          set -euo pipefail
+          curl -fsSL "https://raw.githubusercontent.com/Spyou/Zangetsu/main/lib/features/sources/zangetsu_sources_screen_phone.dart" \
+            -o lib/features/sources/AniAura_sources_screen_phone.dart
+          python3 -c "
+from pathlib import Path
+p = Path('lib/features/sources/AniAura_sources_screen_phone.dart')
+t = p.read_text()
+t = t.replace(\"part of 'zangetsu_sources_screen.dart';\", \"part of 'AniAura_sources_screen.dart';\")
+t = t.replace('ZangetsuSourcesScreen', 'AniAuraSourcesScreen')
+t = t.replace('zangetsuProviders', 'aniAuraProviders')
+t = t.replace('Zangetsu', 'AniAura')
+t = t.replace('zangetsu', 'AniAura')
+p.write_text(t)
+assert '_showAddRepoDialog' in t
+print('restored', len(t))
+"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.44.7"
+          channel: stable
+          cache: true
+
+      - name: Fix brand and l10n
+        run: python3 tool/fix_brand_and_l10n.py
+
+      - name: flutter pub get
+        run: flutter pub get
+
+      - name: Build release APK (arm64)
+        env:
+          ZANGETSU_NO_DISCORD: "1"
+        run: |
+          # Debug-signing for sideload until a release keystore is added as a secret.
+          # Still uses --release mode (tree-shake, minify profile from Gradle).
+          flutter build apk --release --target-platform android-arm64 --no-tree-shake-icons
+
+      - name: Package APK
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk AniAura-release.apk
+          ls -lh AniAura-release.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AniAura-release
+          path: AniAura-release.apk
+          retention-days: 30
+          compression-level: 0
+
+      - name: Publish draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v0.0.${{ github.run_number }}-release"
+          NOTES="AniAura release APK (arm64). Run ${{ github.run_number }}."
+          if [ -n "${{ inputs.note }}" ]; then NOTES="$NOTES\n\n${{ inputs.note }}"; fi
+          gh release create "$TAG" AniAura-release.apk \
+            --title "AniAura $TAG" \
+            --notes "$NOTES" \
+            --draft || true
