@@ -1,0 +1,19 @@
+name: Patch seed default providers
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tool/patch_seed_defaults.py
+      - run: |
+          git config user.name "AniQQ Studio"
+          git config user.email "dewanjahidhossain004@gmail.com"
+          git add -A
+          if git diff --staged --quiet; then echo ok; else
+            git commit -m "Hook first-launch default streaming source seed"
+            git push origin HEAD:main
+          fi
