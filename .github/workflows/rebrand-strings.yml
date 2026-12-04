@@ -1,0 +1,19 @@
+name: Rebrand user strings
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  rebrand:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tool/rebrand_user_strings.py
+      - run: |
+          git config user.name "AniQQ Studio"
+          git config user.email "dewanjahidhossain004@gmail.com"
+          git add -A
+          if git diff --staged --quiet; then echo ok; else
+            git commit -m "Replace user-facing Zangetsu strings with AniAura"
+            git push origin HEAD:main
+          fi
