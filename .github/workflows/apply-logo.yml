@@ -1,0 +1,19 @@
+name: Apply AniAura logo
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  logo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tool/install_logo_from_chunks.py
+      - run: |
+          git config user.name "AniQQ Studio"
+          git config user.email "dewanjahidhossain004@gmail.com"
+          git add assets/icon/*.png
+          if git diff --staged --quiet; then echo no change; else
+            git commit -m "Apply AniAura brand logo to assets/icon"
+            git push origin HEAD:main
+          fi
