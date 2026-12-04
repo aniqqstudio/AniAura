@@ -70,6 +70,7 @@ import '../provider/provider_manager.dart';
 import '../share/open_link_service.dart';
 import '../provider/provider_registry.dart';
 import '../provider/provider_repo_registry.dart';
+import '../provider/default_providers.dart';
 import '../repository/catalogue_repository.dart';
 import '../repository/provider_settings_repository.dart';
 import '../repository/source_domain_overrides.dart';
@@ -847,6 +848,8 @@ Future<void> initDependencies({bool Function()? isOffline}) async {
 
   // --- Provider registry data layer ---------------------------------
   await ProviderReposRegistry.init();
+  // First-run: install default streaming sources so Sources is not empty.
+  unawaited(seedDefaultProvidersIfNeeded());
   await ProviderRegistry.init();
   await ProviderSettingsRepository.init();
   final repos = ProviderReposRegistry(dio: dio, profiles: profileSources);
